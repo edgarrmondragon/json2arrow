@@ -1,0 +1,28 @@
+[workspace]
+members = [".", "python"]
+
+[package]
+name = "json2arrow"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Decode an array inside a JSON document straight into Arrow record batches"
+
+[dependencies]
+arrow-array = "60"
+arrow-json = "60"
+arrow-schema = "60"
+
+[dev-dependencies]
+arrow-cast = "60"
+arrow-select = "60"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+debug = 1
+
+
+[[bench]]
+name = "pypistats"
+harness = false

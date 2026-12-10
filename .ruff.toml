@@ -1,0 +1,6 @@
+preview = true
+
+[lint.per-file-ignores]
+"python/tests/**.py" = [
+    "undocumented-public-function",
+]

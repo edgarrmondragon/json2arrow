@@ -1,0 +1,44 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "json2arrow"
+version = "0.1.0"
+description = "Decode the array at a path inside a JSON document straight into Arrow"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Rust",
+]
+
+[dependency-groups]
+test = [
+    "nanoarrow>=0.9",
+    "pytest>=9.2",
+]
+# pyarrow is optional in the tests: the tests that need it are skipped without it
+dev = [
+    { include-group = "test" },
+    "pyarrow",
+    "mypy",
+]
+
+[tool.maturin]
+module-name = "json2arrow._native"
+python-source = "."
+exclude = ["**/__pycache__/**", "**/*.pyc"]
+features = ["pyo3/extension-module"]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.mypy]
+files = ["json2arrow", "tests"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["nanoarrow", "nanoarrow.*"]
+ignore_missing_imports = true
