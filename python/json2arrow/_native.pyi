@@ -6,7 +6,7 @@ if sys.version_info >= (3, 12):
 else:
     from typing_extensions import Buffer
 
-from ._typing import ArrowSchemaExportable, ArrowStreamExportable
+from ._typing import ArrowSchemaExportable, ArrowStreamExportable, ConstantValue
 
 __all__ = ["decode", "decode_chunks"]
 
@@ -16,7 +16,7 @@ def decode(
     schema: ArrowSchemaExportable,
     *,
     batch_size: int = 8192,
-    constants: Sequence[tuple[str, str]] | None = None,
+    constants: Sequence[tuple[str, ConstantValue]] | None = None,
 ) -> ArrowStreamExportable:
     """Decode the array at `path` in `data` (a whole JSON document) into record batches.
 
@@ -29,13 +29,19 @@ def decode(
     Pointer (`/data`). It must name an array. Each element becomes a row of `schema`;
     keys not in the schema are ignored, and missing keys become nulls.
 
-    `constants` are `(name, value)` string columns appended to every row, for values that
-    live outside the array.
+    `constants` are `(name, value)` columns appended to every row, for values that live
+    outside the array. A value is a Python scalar, whose type is inferred and not nullable
+    (`str` → `string`, `int` → `int64`, `float` → `float64`, `bool`, `bytes` → `binary`,
+    `date` → `date32`, `datetime` → `timestamp[us]`, in UTC if it's aware), or a one-row
+    Arrow array (`__arrow_c_array__`) of any type, which keeps its type and nullability:
+    `na.c_array([7], na.uint32())`. Names must differ from the schema's fields and each
+    other.
 
     Decoding is lazy: batches of up to `batch_size` rows are produced as the consumer
     reads them, without the GIL. Errors in the document (path not found, a value that
     doesn't fit its type) are raised by the consumer when it reaches them; an invalid
-    `path` or `schema` raises `ValueError` here.
+    `path`, `schema`, `batch_size` (below 1) or `constants` raises `ValueError` here, and
+    a constant of an unsupported type raises `TypeError`.
     """
 
 def decode_chunks(
@@ -44,7 +50,7 @@ def decode_chunks(
     schema: ArrowSchemaExportable,
     *,
     batch_size: int = 8192,
-    constants: Sequence[tuple[str, str]] | None = None,
+    constants: Sequence[tuple[str, ConstantValue]] | None = None,
 ) -> ArrowStreamExportable:
     """Like `decode`, but from consecutive pieces of the document, such as
     `httpx.Response.iter_bytes()`, so it's decoded while it downloads and never held in

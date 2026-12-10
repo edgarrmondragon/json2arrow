@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 arrow-array = "60"
 arrow-schema = "60"
+arrow-select = "60"
 json2arrow = { path = ".." }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
 pyo3-arrow = { version = "0.21", default-features = false }

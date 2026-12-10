@@ -242,8 +242,16 @@ pub struct ArrayDecoder {
 
 impl ArrayDecoder {
     /// `batch_size` caps the rows per batch. arrow-json reserves space for a full batch up
-    /// front, so keep it modest (say 8Ki–64Ki rows) rather than "everything".
+    /// front, so keep it modest (say 8Ki–64Ki rows) rather than "everything". It must be at
+    /// least 1.
     pub fn new(path: &str, schema: SchemaRef, batch_size: usize) -> Result<Self, ArrowError> {
+        // arrow-json's decoder never fills a batch of 0 rows, so the reader would loop
+        // forever without making progress
+        if batch_size == 0 {
+            return Err(ArrowError::InvalidArgumentError(
+                "batch_size must be at least 1".into(),
+            ));
+        }
         let decoder = ReaderBuilder::new(schema.clone())
             .with_batch_size(batch_size)
             .with_flatten(true)
@@ -512,5 +520,11 @@ mod tests {
         assert!(err(r#"{"data": [{"date""#, "$.data").contains("inside the array"));
         assert!(parse_path("data").is_err());
         assert!(parse_path("$.data[0]").is_err());
+    }
+
+    #[test]
+    fn zero_batch_size_is_rejected() {
+        let err = ArrayDecoder::new("$.data", schema(), 0).err().unwrap();
+        assert!(err.to_string().contains("batch_size must be at least 1"));
     }
 }

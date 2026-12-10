@@ -428,6 +428,7 @@ version = "0.1.0"
 dependencies = [
  "arrow-array",
  "arrow-schema",
+ "arrow-select",
  "json2arrow",
  "pyo3",
  "pyo3-arrow",

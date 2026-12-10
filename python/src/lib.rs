@@ -2,30 +2,60 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch, RecordBatchReader, StringArray};
-use arrow_schema::{ArrowError, DataType, Field, Schema, SchemaRef};
+use arrow_array::{
+    Array, ArrayRef, BinaryArray, BooleanArray, Date32Array, Float64Array, Int64Array, RecordBatch,
+    RecordBatchReader, StringArray, TimestampMicrosecondArray, UInt32Array,
+};
+use arrow_schema::{ArrowError, Field, FieldRef, Schema, SchemaRef};
+use arrow_select::take::take;
 use json2arrow::{ArrayDecoder, ChunkReader};
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::pybacked::PyBackedBytes;
-use pyo3::types::{PyBytes, PyIterator};
-use pyo3_arrow::{PyRecordBatchReader, PySchema};
+use pyo3::types::{PyBool, PyBytes, PyFloat, PyInt, PyIterator, PyString};
+use pyo3_arrow::{PyArray, PyRecordBatchReader, PySchema};
 
-/// Columns with the same string in every row, appended after the decoded ones. (For
-/// values that live outside the array, such as the package a response is about.)
-struct Constants(Vec<(String, String)>);
+/// Columns with the same value in every row, appended after the decoded ones. (For values
+/// that live outside the array, such as the package a response is about.) Each value is a
+/// one-row array, repeated to the length of each batch.
+struct Constants(Vec<(FieldRef, ArrayRef)>);
+
+/// Days from 0001-01-01 (`date.toordinal()` 1) to 1970-01-01.
+const EPOCH_ORDINAL: i64 = 719_163;
 
 impl Constants {
-    fn schema(&self, decoded: &SchemaRef) -> SchemaRef {
-        let mut fields: Vec<_> = decoded.fields().iter().cloned().collect();
-        for (name, _) in &self.0 {
-            fields.push(Arc::new(Field::new(name, DataType::Utf8, false)));
+    /// Convert `(name, value)` pairs. A value is a one-row Arrow array (any object with
+    /// `__arrow_c_array__`), which keeps its type and nullability, or a Python scalar,
+    /// whose type is inferred and not nullable.
+    fn extract(pairs: Option<Vec<(String, Bound<PyAny>)>>) -> PyResult<Self> {
+        let mut constants = Vec::new();
+        for (name, value) in pairs.unwrap_or_default() {
+            let (field, array) = constant(&name, &value)?;
+            constants.push((Arc::new(field), array));
         }
-        Arc::new(Schema::new_with_metadata(
+        Ok(Self(constants))
+    }
+
+    /// The decoded schema with the constant columns appended. A constant named like a
+    /// schema field or another constant is an error: duplicate names are valid Arrow, but
+    /// most consumers keep only one of the columns.
+    fn schema(&self, decoded: &SchemaRef) -> PyResult<SchemaRef> {
+        let mut fields: Vec<_> = decoded.fields().iter().cloned().collect();
+        for (field, _) in &self.0 {
+            if fields.iter().any(|f| f.name() == field.name()) {
+                return Err(PyValueError::new_err(format!(
+                    "constant {:?} has the same name as another column",
+                    field.name()
+                )));
+            }
+            fields.push(field.clone());
+        }
+        Ok(Arc::new(Schema::new_with_metadata(
             fields,
             decoded.metadata().clone(),
-        ))
+        )))
     }
 
     fn apply(&self, batch: RecordBatch, schema: &SchemaRef) -> Result<RecordBatch, ArrowError> {
@@ -33,13 +63,87 @@ impl Constants {
             return Ok(batch);
         }
         let n = batch.num_rows();
+        let zeros = UInt32Array::from(vec![0; n]);
         let mut columns = batch.columns().to_vec();
         for (_, value) in &self.0 {
-            let column = StringArray::from_iter_values(std::iter::repeat_n(value, n));
-            columns.push(Arc::new(column) as ArrayRef);
+            columns.push(take(value, &zeros, None)?);
         }
         RecordBatch::try_new(schema.clone(), columns)
     }
+}
+
+/// One constant column: its field and its value as a one-row array.
+fn constant(name: &str, value: &Bound<PyAny>) -> PyResult<(Field, ArrayRef)> {
+    let py = value.py();
+    let scalar = |array: ArrayRef| {
+        let field = Field::new(name, array.data_type().clone(), false);
+        Ok((field, array))
+    };
+    // Checked before the scalars: pyo3-arrow would also read a `bytes` value as an array
+    if value.hasattr(intern!(py, "__arrow_c_array__"))? {
+        let (array, field) = value.extract::<PyArray>()?.into_inner();
+        if array.len() != 1 {
+            return Err(PyValueError::new_err(format!(
+                "constant {name:?} must be a one-row array, not {} rows",
+                array.len()
+            )));
+        }
+        return Ok((field.as_ref().clone().with_name(name), array));
+    }
+    // `bool` before `int`, which it subclasses
+    if let Ok(b) = value.cast::<PyBool>() {
+        return scalar(Arc::new(BooleanArray::from(vec![b.is_true()])));
+    }
+    if value.is_instance_of::<PyInt>() {
+        return scalar(Arc::new(Int64Array::from(vec![value.extract::<i64>()?])));
+    }
+    if value.is_instance_of::<PyFloat>() {
+        return scalar(Arc::new(Float64Array::from(vec![value.extract::<f64>()?])));
+    }
+    if let Ok(s) = value.cast::<PyString>() {
+        return scalar(Arc::new(StringArray::from(vec![s.to_str()?])));
+    }
+    if let Ok(b) = value.cast::<PyBytes>() {
+        return scalar(Arc::new(BinaryArray::from_vec(vec![b.as_bytes()])));
+    }
+    // The limited API has no datetime types, so these go through the `datetime` module
+    let datetime = py.import(intern!(py, "datetime"))?;
+    // `datetime` before `date`, which it subclasses
+    if value.is_instance(&datetime.getattr(intern!(py, "datetime"))?)? {
+        let aware = !value.getattr(intern!(py, "tzinfo"))?.is_none();
+        let wall = if aware {
+            let utc = datetime
+                .getattr(intern!(py, "timezone"))?
+                .getattr(intern!(py, "utc"))?;
+            value.call_method1(intern!(py, "astimezone"), (utc,))?
+        } else {
+            value.clone()
+        };
+        let attr = |n: &Bound<PyString>| wall.getattr(n)?.extract::<i64>();
+        let ordinal: i64 = wall.call_method0(intern!(py, "toordinal"))?.extract()?;
+        let seconds = (ordinal - EPOCH_ORDINAL) * 86_400
+            + attr(intern!(py, "hour"))? * 3_600
+            + attr(intern!(py, "minute"))? * 60
+            + attr(intern!(py, "second"))?;
+        let micros = seconds * 1_000_000 + attr(intern!(py, "microsecond"))?;
+        let array = TimestampMicrosecondArray::from(vec![micros]);
+        let array = if aware {
+            array.with_timezone("UTC")
+        } else {
+            array
+        };
+        return scalar(Arc::new(array));
+    }
+    if value.is_instance(&datetime.getattr(intern!(py, "date"))?)? {
+        let ordinal: i64 = value.call_method0(intern!(py, "toordinal"))?.extract()?;
+        let days = i32::try_from(ordinal - EPOCH_ORDINAL).expect("dates span ±3.7M days");
+        return scalar(Arc::new(Date32Array::from(vec![days])));
+    }
+    let type_name = value.get_type().name()?;
+    Err(PyTypeError::new_err(format!(
+        "constant {name:?} must be str, int, float, bool, bytes, date, datetime or a \
+         one-row Arrow array, not {type_name}"
+    )))
 }
 
 /// Wraps a reader to append the constant columns to each batch.
@@ -71,7 +175,7 @@ fn reader<I, B>(
     path: &str,
     schema: PySchema,
     batch_size: usize,
-    constants: Option<Vec<(String, String)>>,
+    constants: Constants,
 ) -> PyResult<PyRecordBatchReader>
 where
     I: Iterator<Item = Result<B, ArrowError>> + Send + 'static,
@@ -80,9 +184,8 @@ where
     let decoded = schema.into_inner();
     let decoder = ArrayDecoder::new(path, decoded.clone(), batch_size)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let constants = Constants(constants.unwrap_or_default());
     let reader = WithConstants {
-        schema: constants.schema(&decoded),
+        schema: constants.schema(&decoded)?,
         inner: ChunkReader::new(chunks, decoder),
         constants,
     };
@@ -100,13 +203,19 @@ where
 /// Pointer (`/data`). It must name an array. Each element becomes a row of `schema`;
 /// keys not in the schema are ignored, and missing keys become nulls.
 ///
-/// `constants` are `(name, value)` string columns appended to every row, for values that
-/// live outside the array.
+/// `constants` are `(name, value)` columns appended to every row, for values that live
+/// outside the array. A value is a Python scalar, whose type is inferred and not nullable
+/// (`str` → `string`, `int` → `int64`, `float` → `float64`, `bool`, `bytes` → `binary`,
+/// `date` → `date32`, `datetime` → `timestamp[us]`, in UTC if it's aware), or a one-row
+/// Arrow array (`__arrow_c_array__`) of any type, which keeps its type and nullability:
+/// `na.c_array([7], na.uint32())`. Names must differ from the schema's fields and each
+/// other.
 ///
 /// Decoding is lazy: batches of up to `batch_size` rows are produced as the consumer
 /// reads them, without the GIL. Errors in the document (path not found, a value that
 /// doesn't fit its type) are raised by the consumer when it reaches them; an invalid
-/// `path` or `schema` raises `ValueError` here.
+/// `path`, `schema`, `batch_size` (below 1) or `constants` raises `ValueError` here, and
+/// a constant of an unsupported type raises `TypeError`.
 #[pyfunction]
 #[pyo3(signature = (data, path, schema, *, batch_size = 8192, constants = None))]
 fn decode(
@@ -114,8 +223,9 @@ fn decode(
     path: &str,
     schema: PySchema,
     batch_size: usize,
-    constants: Option<Vec<(String, String)>>,
+    constants: Option<Vec<(String, Bound<PyAny>)>>,
 ) -> PyResult<PyRecordBatchReader> {
+    let constants = Constants::extract(constants)?;
     // Hand the decoder 1 MiB at a time, so batches come out as they're decoded.
     const STEP: usize = 1 << 20;
     let data = Arc::new(Data::extract(data)?);
@@ -193,8 +303,9 @@ fn decode_chunks(
     path: &str,
     schema: PySchema,
     batch_size: usize,
-    constants: Option<Vec<(String, String)>>,
+    constants: Option<Vec<(String, Bound<PyAny>)>>,
 ) -> PyResult<PyRecordBatchReader> {
+    let constants = Constants::extract(constants)?;
     let iter: Py<PyIterator> = chunks.try_iter()?.unbind();
     let chunks = std::iter::from_fn(move || {
         Python::attach(|py| match iter.bind(py).clone().next()? {

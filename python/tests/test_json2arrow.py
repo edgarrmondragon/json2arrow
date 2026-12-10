@@ -164,6 +164,107 @@ def test_constants() -> None:
     assert [r["package"] for r in stream.read_all().to_pylist()] == ["requests"] * 2
 
 
+THREE_ROWS = b'{"data": [{"id": 1}, {"id": 2}, {"id": 3}]}'
+
+
+def constant_columns(
+    constants: list[tuple[str, json2arrow.ConstantValue]],
+) -> tuple[list[Any], list[dict[str, Any]]]:
+    """The constant fields' schemas, and the rows, decoded in batches of 2 so the
+    values are repeated across batches of different lengths."""
+    reader = json2arrow.decode(
+        THREE_ROWS, "$.data", SCHEMA, batch_size=2, constants=constants
+    )
+    stream = na.ArrayStream(reader)
+    fields = list(stream.schema.fields)[2:]
+    return fields, stream.read_all().to_pylist()
+
+
+UTC = dt.UTC
+
+
+@pytest.mark.parametrize(
+    ("value", "type_", "expected"),
+    [
+        ("requests", na.Type.STRING, "requests"),
+        (-7, na.Type.INT64, -7),
+        (0.5, na.Type.DOUBLE, 0.5),
+        (True, na.Type.BOOL, True),  # a bool, not the int it subclasses
+        (b"\x00\xff", na.Type.BINARY, b"\x00\xff"),
+        (dt.date(2026, 12, 9), na.Type.DATE32, dt.date(2026, 12, 9)),
+        (dt.date(1969, 12, 31), na.Type.DATE32, dt.date(1969, 12, 31)),
+        (
+            dt.datetime(2026, 12, 9, 20, 15, 1, 123456),
+            na.Type.TIMESTAMP,
+            dt.datetime(2026, 12, 9, 20, 15, 1, 123456),
+        ),
+        (
+            # An aware datetime is stored as its UTC instant
+            dt.datetime(2026, 12, 9, 15, 0, tzinfo=dt.timezone(dt.timedelta(hours=-6))),
+            na.Type.TIMESTAMP,
+            dt.datetime(2026, 12, 9, 21, 0, tzinfo=UTC),
+        ),
+    ],
+    ids=lambda v: type(v).__name__ if not isinstance(v, na.Type) else None,
+)
+def test_scalar_constants(
+    value: json2arrow.ConstantValue, type_: Any, expected: object
+) -> None:
+    [field], rows = constant_columns([("c", value)])
+    assert (field.name, field.type, field.nullable) == ("c", type_, False)
+    assert [r["c"] for r in rows] == [expected] * 3
+
+
+def test_timestamp_constants_units_and_zones() -> None:
+    naive, aware = constant_columns([
+        ("naive", dt.datetime(2026, 1, 1)),
+        ("aware", dt.datetime(2026, 1, 1, tzinfo=UTC)),
+    ])[0]
+    assert (naive.unit, naive.timezone) == (na.TimeUnit.MICRO, None)
+    assert (aware.unit, aware.timezone) == (na.TimeUnit.MICRO, "UTC")
+
+
+def test_arrow_array_constants_keep_type_and_nullability() -> None:
+    fields, rows = constant_columns([
+        ("downloads", na.c_array([7], na.uint32(nullable=False))),
+        ("missing", na.c_array([None], na.string())),
+    ])
+    assert [(f.name, f.type, f.nullable) for f in fields] == [
+        ("downloads", na.Type.UINT32, False),
+        ("missing", na.Type.STRING, True),
+    ]
+    assert [(r["downloads"], r["missing"]) for r in rows] == [(7, None)] * 3
+
+
+def test_dictionary_constant() -> None:
+    pa = pytest.importorskip("pyarrow")
+    value = pa.array(["requests"]).dictionary_encode()
+    reader = json2arrow.decode(
+        THREE_ROWS, "$.data", SCHEMA, batch_size=2, constants=[("p", value)]
+    )
+    table = pa.table(reader)
+    assert table.schema.field("p").type == pa.dictionary(pa.int32(), pa.string())
+    assert table.column("p").to_pylist() == ["requests"] * 3
+
+
+@pytest.mark.parametrize(
+    ("value", "error", "match"),
+    [
+        (None, TypeError, "must be str, int, .* not NoneType"),
+        (["a"], TypeError, "not list"),
+        (2**63, OverflowError, None),
+        (na.c_array([1, 2], na.int64()), ValueError, "one-row array, not 2 rows"),
+        (na.c_array([], na.int64()), ValueError, "one-row array, not 0 rows"),
+    ],
+    ids=["none", "list", "int-overflow", "two-rows", "no-rows"],
+)
+def test_bad_constant_values(
+    value: Any, error: type[Exception], match: str | None
+) -> None:
+    with pytest.raises(error, match=match):
+        json2arrow.decode(DOC, "$.data", SCHEMA, constants=[("c", value)])
+
+
 def test_batch_size() -> None:
     doc = json.dumps({"data": [{"id": i} for i in range(5)]}).encode()
     assert batch_lengths(json2arrow.decode(doc, "$.data", SCHEMA, batch_size=2)) == [
@@ -171,6 +272,26 @@ def test_batch_size() -> None:
         2,
         1,
     ]
+
+
+@pytest.mark.parametrize("decode", [json2arrow.decode, json2arrow.decode_chunks])
+def test_zero_batch_size_is_rejected(decode: Any) -> None:
+    # It used to hang the first read, without the GIL, so it couldn't be interrupted
+    data = DOC if decode is json2arrow.decode else [DOC]
+    with pytest.raises(ValueError, match="batch_size must be at least 1"):
+        decode(data, "$.data", SCHEMA, batch_size=0)
+
+
+@pytest.mark.parametrize(
+    "constants",
+    [[("id", "x")], [("package", "a"), ("package", "b")]],
+    ids=["clashes-with-field", "repeated"],
+)
+def test_duplicate_constant_names_are_rejected(
+    constants: list[tuple[str, str]],
+) -> None:
+    with pytest.raises(ValueError, match="same name as another column"):
+        json2arrow.decode(DOC, "$.data", SCHEMA, constants=constants)
 
 
 def test_empty_array_keeps_schema() -> None:

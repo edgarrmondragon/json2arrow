@@ -45,6 +45,11 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   (`bytearray`, writable `mmap`, strided memoryviews) are copied.
 - **Schema:** any object with `__arrow_c_schema__`, such as a nanoarrow struct type or a
   pyarrow schema.
+- **Constants:** `constants=[(name, value), ...]` appends columns with the same value in
+  every row. A Python scalar gets an inferred, non-nullable type (`str`, `int` → `int64`,
+  `float` → `float64`, `bool`, `bytes`, `date` → `date32`, `datetime` → `timestamp[us]`,
+  UTC if aware). A one-row Arrow array of any type keeps its type and nullability, e.g.
+  `na.c_array([7], na.uint32())` or a pyarrow dictionary array.
 - **Output:** an object with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
   nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
   them, without the GIL. Document errors are raised by the consumer; an invalid path or
