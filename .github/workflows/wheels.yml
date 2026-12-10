@@ -1,0 +1,123 @@
+# Build abi3 wheels (one per platform covers Python 3.11+) and an sdist, test each wheel,
+# and publish to PyPI on a v* tag through trusted publishing (no API token).
+name: Wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  wheels:
+    name: Wheel (${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64, test: true }
+          # Cross-compiled in maturin's manylinux container, so not tested here. A native
+          # ubuntu-24.04-arm runner could test it (free for public repositories).
+          - { name: linux-aarch64, runner: ubuntu-latest, target: aarch64, test: false }
+          - { name: macos-arm64, runner: macos-latest, target: aarch64, test: true }
+          # The SIMD bracket matcher is NEON-only; x86_64 wheels run the portable loop
+          - { name: macos-x86_64, runner: macos-15-intel, target: x86_64, test: true }
+          - { name: windows-x86_64, runner: windows-latest, target: x64, test: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: ${{ matrix.platform.target }}
+          manylinux: auto
+          args: --release --out dist -m python/Cargo.toml
+
+      - name: Install uv
+        if: matrix.platform.test
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # no caches in jobs whose output gets published
+
+      - name: Test the wheel on the oldest and newest supported Python
+        if: matrix.platform.test
+        shell: bash
+        # From python/, through the pytest executable: `python -m pytest` would import the
+        # source package from the working directory instead of the installed wheel
+        working-directory: python
+        run: |
+          wheels=(../dist/*.whl)
+          for python in 3.11 3.14; do
+            uv run --isolated --no-project --python "$python" \
+              --with "${wheels[0]}" --with nanoarrow --with pyarrow --with pytest \
+              pytest
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.platform.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the sdist
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          command: sdist
+          args: --out dist -m python/Cargo.toml
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/json2arrow/
+    permissions:
+      id-token: write # trusted publishing, and the attestations it uploads
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Check that the tag matches the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # v0.0.1a1 must publish json2arrow-0.0.1a1; python/Cargo.toml sets the version
+          version="${TAG#v}"
+          ls dist
+          test -f "dist/json2arrow-$version.tar.gz" || {
+            echo "::error::tag $TAG doesn't match the sdist's version"
+            exit 1
+          }
+          wheels=(dist/*.whl)
+          test "${#wheels[@]}" -eq 5 || { echo "::error::expected 5 wheels"; exit 1; }
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

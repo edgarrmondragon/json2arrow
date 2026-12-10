@@ -4,14 +4,20 @@ build-backend = "maturin"
 
 [project]
 name = "json2arrow"
-version = "0.1.0"
+# The version comes from python/Cargo.toml, and the readme from the README.md it points
+# to: maturin rewrites that path for the sdist, where a relative path here would break
+dynamic = ["version", "readme"]
 description = "Decode the array at a path inside a JSON document straight into Arrow"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 classifiers = [
+  "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Rust",
 ]
+
+[project.urls]
+Repository = "https://github.com/edgarrmondragon/json2arrow"
 
 [dependency-groups]
 test = [
@@ -30,6 +36,8 @@ module-name = "json2arrow._native"
 python-source = "."
 exclude = ["**/__pycache__/**", "**/*.pyc"]
 features = ["pyo3/extension-module"]
+# The release profile keeps debug info for profiling; wheels don't need it (3.4 -> 2.9 MB)
+strip = true
 
 [tool.pytest]
 testpaths = ["tests"]

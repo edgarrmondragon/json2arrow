@@ -147,3 +147,15 @@ uvx abi3audit --strict dist/*.whl
 Run Python tools through the venv's `pytest` executable or from outside `python/`: with
 `python -m` from inside it, the source package shadows the installed one, which has the
 compiled module.
+
+## Releasing
+
+`.github/workflows/wheels.yml` builds an abi3 wheel per platform (Linux x86_64/aarch64,
+macOS arm64/x86_64, Windows x64) and the sdist on every push and pull request, and tests
+each wheel on Python 3.11 and 3.14 (except Linux aarch64, which is cross-compiled). A `v*`
+tag also publishes them to PyPI through trusted publishing.
+
+1. Set the version in `python/Cargo.toml`, in Cargo's form: `0.0.1-alpha.1` becomes
+   `0.0.1a1` on PyPI. `pyproject.toml` takes it from there (`dynamic = ["version"]`).
+2. Commit, then tag with the PyPI form and push the tag: `git tag v0.0.1a1 && git push
+   origin v0.0.1a1`. The publish job fails if the tag doesn't match the built version.
