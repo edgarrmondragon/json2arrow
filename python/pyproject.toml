@@ -28,7 +28,9 @@ test = [
 dev = [
     { include-group = "test" },
     "pyarrow",
+    "pyarrow-stubs",
     "mypy",
+    "ty",
 ]
 
 [tool.maturin]
@@ -50,3 +52,6 @@ strict = true
 [[tool.mypy.overrides]]
 module = ["nanoarrow", "nanoarrow.*"]
 ignore_missing_imports = true
+
+[tool.uv.sources]
+nanoarrow = { git = "https://github.com/edgarrmondragon/arrow-nanoarrow.git", subdirectory = "python", rev = "py.typed" }

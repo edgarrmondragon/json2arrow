@@ -99,9 +99,12 @@ def test_resource(resource: str) -> None:
     assert kind is not None
 
     reader = json2arrow.decode(
-        body, f"$.{resource}[*]", arrow_type(kind), batch_size=100
+        body,
+        f"$.{resource}[*]",
+        arrow_type(kind),
+        batch_size=100,
     )
-    batches = list(na.ArrayStream(reader))  # ty: ignore[invalid-argument-type]
+    batches = list(na.ArrayStream(reader))
     assert all(len(batch) <= 100 for batch in batches)
     got = [row for batch in batches for row in batch.to_pylist()]
     assert got == [expected(item, kind) for item in items]
@@ -112,9 +115,11 @@ def test_resource_in_chunks(resource: str) -> None:
     body, items = load(resource)
     chunks = (body[i : i + 4096] for i in range(0, len(body), 4096))
     reader = json2arrow.decode_chunks(
-        chunks, f"/{resource}", na.struct({"id": na.int64()})
+        chunks,
+        f"/{resource}",
+        na.struct({"id": na.int64()}),
     )
-    ids = [row["id"] for batch in na.ArrayStream(reader) for row in batch.to_pylist()]  # ty: ignore[not-iterable]
+    ids = [row["id"] for batch in na.ArrayStream(reader) for row in batch.to_pylist()]
     assert ids == [item["id"] for item in items]
 
 
