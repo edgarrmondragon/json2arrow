@@ -173,7 +173,11 @@ def constant_columns(
     """The constant fields' schemas, and the rows, decoded in batches of 2 so the
     values are repeated across batches of different lengths."""
     reader = json2arrow.decode(
-        THREE_ROWS, "$.data", SCHEMA, batch_size=2, constants=constants
+        THREE_ROWS,
+        "$.data",
+        SCHEMA,
+        batch_size=2,
+        constants=constants,
     )
     stream = na.ArrayStream(reader)
     fields = list(stream.schema.fields)[2:]
@@ -186,29 +190,47 @@ UTC = dt.UTC
 @pytest.mark.parametrize(
     ("value", "type_", "expected"),
     [
-        ("requests", na.Type.STRING, "requests"),
-        (-7, na.Type.INT64, -7),
-        (0.5, na.Type.DOUBLE, 0.5),
-        (True, na.Type.BOOL, True),  # a bool, not the int it subclasses
-        (b"\x00\xff", na.Type.BINARY, b"\x00\xff"),
-        (dt.date(2026, 12, 9), na.Type.DATE32, dt.date(2026, 12, 9)),
-        (dt.date(1969, 12, 31), na.Type.DATE32, dt.date(1969, 12, 31)),
-        (
+        pytest.param("requests", na.Type.STRING, "requests", id="string"),
+        pytest.param(-7, na.Type.INT64, -7, id="int63"),
+        pytest.param(0.5, na.Type.DOUBLE, 0.5, id="double"),
+        pytest.param(
+            True,
+            na.Type.BOOL,
+            True,  # a bool, not the int it subclasses
+            id="bool",
+        ),
+        pytest.param(b"\x00\xff", na.Type.BINARY, b"\x00\xff", id="binary"),
+        pytest.param(
+            dt.date(2026, 12, 9),
+            na.Type.DATE32,
+            dt.date(2026, 12, 9),
+            id="date",
+        ),
+        pytest.param(
+            dt.date(1969, 12, 31),
+            na.Type.DATE32,
+            dt.date(1969, 12, 31),
+            id="date-pre-epoch",
+        ),
+        pytest.param(
             dt.datetime(2026, 12, 9, 20, 15, 1, 123456),
             na.Type.TIMESTAMP,
             dt.datetime(2026, 12, 9, 20, 15, 1, 123456),
+            id="timestamp",
         ),
-        (
+        pytest.param(
             # An aware datetime is stored as its UTC instant
             dt.datetime(2026, 12, 9, 15, 0, tzinfo=dt.timezone(dt.timedelta(hours=-6))),
             na.Type.TIMESTAMP,
             dt.datetime(2026, 12, 9, 21, 0, tzinfo=UTC),
+            id="timestamp-tz",
         ),
     ],
-    ids=lambda v: type(v).__name__ if not isinstance(v, na.Type) else None,
 )
 def test_scalar_constants(
-    value: json2arrow.ConstantValue, type_: Any, expected: object
+    value: json2arrow.ConstantValue,
+    type_: Any,
+    expected: object,
 ) -> None:
     [field], rows = constant_columns([("c", value)])
     assert (field.name, field.type, field.nullable) == ("c", type_, False)
@@ -240,7 +262,11 @@ def test_dictionary_constant() -> None:
     pa = pytest.importorskip("pyarrow")
     value = pa.array(["requests"]).dictionary_encode()
     reader = json2arrow.decode(
-        THREE_ROWS, "$.data", SCHEMA, batch_size=2, constants=[("p", value)]
+        THREE_ROWS,
+        "$.data",
+        SCHEMA,
+        batch_size=2,
+        constants=[("p", value)],
     )
     table = pa.table(reader)
     assert table.schema.field("p").type == pa.dictionary(pa.int32(), pa.string())

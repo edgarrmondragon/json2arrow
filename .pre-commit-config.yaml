@@ -48,6 +48,21 @@ repos:
     exclude: '\.bat$'
   - id: trailing-whitespace
 
+- repo: https://github.com/hukkin/mdformat
+  rev: 1.0.0
+  hooks:
+  - id: mdformat
+
+- repo: https://github.com/tox-dev/pyproject-fmt
+  rev: v2.31.4
+  hooks:
+  - id: pyproject-fmt
+
+- repo: https://github.com/zizmorcore/zizmor-pre-commit
+  rev: v1.33.1
+  hooks:
+  - id: zizmor
+
 - repo: local
   hooks:
   - id: cargo-fmt

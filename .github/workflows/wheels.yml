@@ -9,6 +9,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  FORCE_COLOR: 1
+
 permissions:
   contents: read
 
@@ -53,16 +56,11 @@ jobs:
       - name: Test the wheel on the oldest and newest supported Python
         if: matrix.platform.test
         shell: bash
-        # From python/, through the pytest executable: `python -m pytest` would import the
-        # source package from the working directory instead of the installed wheel
         working-directory: python
+        env:
+          TOX_ENV: 3.11,3.14
         run: |
-          wheels=(../dist/*.whl)
-          for python in 3.11 3.14; do
-            uv run --isolated --no-project --python "$python" \
-              --with "${wheels[0]}" --with nanoarrow --with pyarrow --with pytest \
-              pytest
-          done
+          uvx --with tox-uv tox run --installpkg ../dist/*.whl
 
       - uses: actions/upload-artifact@v7.0.2
         with:

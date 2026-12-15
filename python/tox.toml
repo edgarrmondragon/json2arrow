@@ -1,0 +1,20 @@
+requires = [
+  "tox>=4.68",
+]
+env_list = [
+  { prefix = "3.", start = 11 },
+  "typing",
+]
+[env.typing]
+description = "type checks"
+package = "skip"
+dependency_groups = [ "dev" ]
+commands = [
+  [ "python", "-c", "import nanoarrow; print(nanoarrow.__version__)" ],
+  [ "mypy", "json2arrow", "tests" ],
+  [ "ty", "check", "json2arrow", "tests" ],
+]
+[env_run_base]
+description = "run tests on Python {py_dot_ver}"
+dependency_groups = [ "test" ]
+commands = [ [ "pytest", { replace = "posargs", extend = true, substitute = true } ] ]
