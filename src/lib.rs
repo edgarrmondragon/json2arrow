@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! {"data": [{"id": 1, ...}, {"id": 2, ...}], "next": "..."}
-//!           └──────────── $.data[*] ───────────┘
+//!           └───────── $.data[*] ────────┘
 //! ```
 //!
 //! A small byte-level [`Scanner`] walks the document until it reaches the array the path
