@@ -7,6 +7,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Decode an array inside a JSON document straight into Arrow record batches"
+repository = "https://github.com/edgarrmondragon/json2arrow"
 
 [dependencies]
 arrow-array = "60"

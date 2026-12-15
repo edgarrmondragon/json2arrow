@@ -1,5 +1,10 @@
 preview = true
 
+[lint]
+extend-select = [
+    "B",  # flake8-bugbear
+]
+
 [lint.per-file-ignores]
 "python/tests/**.py" = [
     "undocumented-public-function",
