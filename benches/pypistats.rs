@@ -445,8 +445,8 @@ fn main() {
                 .sum()
         });
         report("  scanner only", &mut || {
-            let keys = json2arrow::parse_path("$.data").unwrap();
-            let range = json2arrow::Scanner::new(keys).scan(&json).unwrap().unwrap();
+            let path = json2arrow::Path::parse("$.data").unwrap();
+            let range = json2arrow::Scanner::new(path).scan(&json).unwrap().unwrap();
             range.1 - range.0
         });
         report("  scanner only (byte at a time)", &mut || {

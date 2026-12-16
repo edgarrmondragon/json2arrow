@@ -120,7 +120,9 @@ def test_buffer_chunks() -> None:
         (b'{"a": {"skip": [{}], "b": {"rows": [{"id": 1}]}}}', "/a/b/rows"),
         (b'{"a/b": [{"id": 1}]}', "/a~1b"),
         (b' [{"id": 1}] ', "$[*]"),
-        (b' [{"id": 1}] ', "/"),
+        (b' [{"id": 1}] ', ""),
+        (b'{"": [{"id": 1}]}', "/"),
+        (b'{"m~n": [{"id": 1}]}', "/m~0n"),
     ],
 )
 def test_paths(doc: bytes, path: str) -> None:
@@ -363,7 +365,16 @@ def test_real_response() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["data", "$data", "$.data[0]", "$..data", "$.data[?(@.id)]", "$.a..b"],
+    [
+        "data",
+        "$data",
+        "$.data[0]",
+        "$..data",
+        "$.data[?(@.id)]",
+        "$.a..b",
+        "/a~2",
+        "/a~",
+    ],
 )
 def test_invalid_path(path: str) -> None:
     with pytest.raises(ValueError, match="invalid path"):

@@ -199,8 +199,8 @@ where
 /// they must not change until decoding ends; other buffers, such as `bytearray`, are
 /// copied.
 ///
-/// `path` is `$`, then `.key` segments, then an optional `[*]` (`$.data[*]`), or a JSON
-/// Pointer (`/data`). It must name an array. Each element becomes a row of `schema`;
+/// `path` names an array, as a JSON Pointer (`/data`, `""` for the root) or as `$`,
+/// `.key` segments and an optional `[*]` (`$.data[*]`). It can't index into arrays. Each element becomes a row of `schema`;
 /// keys not in the schema are ignored, and missing keys become nulls.
 ///
 /// `constants` are `(name, value)` columns appended to every row, for values that live
