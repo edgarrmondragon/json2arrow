@@ -417,13 +417,13 @@ def test_chunk_iterator_error_is_passed_on() -> None:
 
 def test_bad_inputs() -> None:
     with pytest.raises(TypeError, match="not str"):
-        json2arrow.decode("a str", "$.data", SCHEMA)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        json2arrow.decode("a str", "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError, match="buffer of bytes"):
         json2arrow.decode(memoryview(b"\0" * 8).cast("I"), "$.data", SCHEMA)
     with pytest.raises(TypeError):
-        json2arrow.decode_chunks(42, "$.data", SCHEMA)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        json2arrow.decode_chunks(42, "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(Exception, match="str"):
-        consume(json2arrow.decode_chunks(['{"data": []}'], "$.data", SCHEMA))  # type: ignore[list-item]  # ty: ignore[invalid-argument-type]
+        consume(json2arrow.decode_chunks(['{"data": []}'], "$.data", SCHEMA))  # mypy: ignore[list-item]  # ty: ignore[invalid-argument-type]
 
 
 def test_stream_is_single_use() -> None:

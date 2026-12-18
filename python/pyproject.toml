@@ -28,15 +28,15 @@ dev = [
 ]
 test = [
   "nanoarrow>=0.9",
-  "pyarrow",
+  "pyarrow>=26",
   "pytest>=9.2",
 ]
 typing = [
   { include-group = "test" },
-  "mypy",
+  "mypy>=2.5",
   "nanoarrow @ git+https://github.com/edgarrmondragon/arrow-nanoarrow.git@py.typed#subdirectory=python",
-  "pyarrow-stubs",
-  "ty",
+  "pyarrow-stubs>=26",
+  "ty>=1.5",
 ]
 
 [tool.maturin]
