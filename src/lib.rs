@@ -14,10 +14,18 @@
 //! Input can arrive in chunks of any size ([`ArrayDecoder::push`]), so a response can be
 //! decoded while it downloads, holding at most one batch of rows at a time.
 //!
-//! Paths are a deliberately small subset of JSONPath: `$`, then `.key` segments, then an
-//! optional `[*]`; or a JSON Pointer such as `/data` (`/` alone is the root). The path must
-//! name an array. Keys are compared as raw bytes, so a key written with escapes in the
-//! document (`"data"`) won't match.
+//! A path names one array, in either of two syntaxes:
+//!
+//! - JSON Pointer ([RFC 6901]): `/data`, `/a/b/rows`, or `""` for the root. In a key, `~1`
+//!   stands for `/` and `~0` for `~`.
+//! - A JSONPath subset: `$`, then `.key` segments, then an optional `[*]`: `$.data[*]`, or
+//!   `$[*]` for the root. Keys can't contain `.`, `[`, `]`, `*` or quotes.
+//!
+//! Either way a path only steps through object keys: no array indexes, filters or
+//! recursive descent. Keys are compared as raw bytes, so a key written with escapes in the
+//! document (`"\u0064ata"`) won't match.
+//!
+//! [RFC 6901]: https://www.rfc-editor.org/rfc/rfc6901
 
 mod structural;
 
@@ -29,37 +37,98 @@ use arrow_array::{RecordBatch, RecordBatchReader};
 use arrow_json::reader::{Decoder, ReaderBuilder};
 use arrow_schema::{ArrowError, SchemaRef};
 
-/// Parse a path into the object keys leading to the target array.
-pub fn parse_path(path: &str) -> Result<Vec<Vec<u8>>, ArrowError> {
-    let bad = |why: &str| ArrowError::InvalidArgumentError(format!("invalid path {path:?}: {why}"));
-    if let Some(pointer) = path.strip_prefix('/') {
-        if pointer.is_empty() {
-            return Ok(vec![]);
+/// A parsed path: the object keys leading to the target array. See the [crate docs](crate).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Path {
+    keys: Vec<Vec<u8>>,
+    /// Written as a JSON Pointer, so errors show it that way.
+    pointer: bool,
+}
+
+impl Path {
+    pub fn parse(path: &str) -> Result<Self, ArrowError> {
+        let bad =
+            |why: &str| ArrowError::InvalidArgumentError(format!("invalid path {path:?}: {why}"));
+        if path.is_empty() {
+            return Ok(Self {
+                keys: vec![],
+                pointer: true,
+            });
         }
-        return Ok(pointer
-            .split('/')
-            .map(|seg| seg.replace("~1", "/").replace("~0", "~").into_bytes())
-            .collect());
-    }
-    let rest = path
-        .strip_prefix('$')
-        .ok_or_else(|| bad("must start with '$' or '/'"))?;
-    let rest = rest.strip_suffix("[*]").unwrap_or(rest);
-    if rest.is_empty() {
-        return Ok(vec![]);
-    }
-    let rest = rest
-        .strip_prefix('.')
-        .ok_or_else(|| bad("expected '.' after '$'"))?;
-    rest.split('.')
-        .map(|key| {
-            if key.is_empty() || key.contains(['[', ']', '*', '\'', '"']) {
-                Err(bad("only '$.key.key[*]' paths are supported"))
-            } else {
-                Ok(key.as_bytes().to_vec())
-            }
+        if let Some(pointer) = path.strip_prefix('/') {
+            let keys = pointer
+                .split('/')
+                .map(|seg| {
+                    unescape_pointer(seg).ok_or_else(|| bad("'~' must be followed by '0' or '1'"))
+                })
+                .collect::<Result<_, _>>()?;
+            return Ok(Self {
+                keys,
+                pointer: true,
+            });
+        }
+        let rest = path
+            .strip_prefix('$')
+            .ok_or_else(|| bad("must be a JSON Pointer ('/key/key') or '$.key.key[*]'"))?;
+        let rest = rest.strip_suffix("[*]").unwrap_or(rest);
+        if rest.is_empty() {
+            return Ok(Self {
+                keys: vec![],
+                pointer: false,
+            });
+        }
+        let rest = rest
+            .strip_prefix('.')
+            .ok_or_else(|| bad("expected '.' after '$'"))?;
+        let keys = rest
+            .split('.')
+            .map(|key| {
+                if key.is_empty() || key.contains(['[', ']', '*', '\'', '"']) {
+                    Err(bad("only '$.key.key[*]' JSONPaths are supported"))
+                } else {
+                    Ok(key.as_bytes().to_vec())
+                }
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            keys,
+            pointer: false,
         })
-        .collect()
+    }
+
+    pub fn keys(&self) -> &[Vec<u8>] {
+        &self.keys
+    }
+
+    /// The path to the object holding the `n`th key, in the syntax the path was written in.
+    fn prefix(&self, n: usize) -> String {
+        let keys = self.keys[..n].iter().map(|k| String::from_utf8_lossy(k));
+        if self.pointer {
+            let s: String = keys
+                .map(|k| format!("/{}", k.replace('~', "~0").replace('/', "~1")))
+                .collect();
+            format!("{s:?}")
+        } else {
+            keys.fold(String::from("$"), |s, k| s + "." + &k)
+        }
+    }
+}
+
+/// Decode a JSON Pointer segment's `~0` and `~1`. `None` if a `~` starts anything else.
+fn unescape_pointer(seg: &str) -> Option<Vec<u8>> {
+    let mut out = String::with_capacity(seg.len());
+    let mut chars = seg.chars();
+    while let Some(c) = chars.next() {
+        out.push(match c {
+            '~' => match chars.next()? {
+                '0' => '~',
+                '1' => '/',
+                _ => return None,
+            },
+            c => c,
+        });
+    }
+    Some(out.into_bytes())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,7 +147,7 @@ enum Phase {
 /// the keys of the objects on the path. It never validates or materializes other values.
 #[derive(Debug)]
 pub struct Scanner {
-    keys: Vec<Vec<u8>>,
+    path: Path,
     phase: Phase,
     /// Inside the array: the bracket matcher.
     brackets: Brackets,
@@ -95,9 +164,9 @@ pub struct Scanner {
 }
 
 impl Scanner {
-    pub fn new(keys: Vec<Vec<u8>>) -> Self {
+    pub fn new(path: Path) -> Self {
         Self {
-            keys,
+            path,
             phase: Phase::Seeking,
             brackets: Brackets::new(),
             depth: 0,
@@ -172,7 +241,7 @@ impl Scanner {
             let at_path_level = self.depth == self.keys_matched;
             if at_path_level && self.on_path_value {
                 self.on_path_value = false;
-                let all_matched = self.keys_matched as usize == self.keys.len();
+                let all_matched = self.keys_matched as usize == self.path.keys.len();
                 match (b, all_matched) {
                     (b'[', true) => {
                         self.phase = Phase::InArray;
@@ -189,7 +258,7 @@ impl Scanner {
                         let want = if all_matched { "an array" } else { "an object" };
                         return Err(not_found(format!(
                             "expected {want} at {}, found {:?}",
-                            self.path_to(self.keys_matched as usize),
+                            self.path.prefix(self.keys_matched as usize),
                             b as char
                         )));
                     }
@@ -205,15 +274,19 @@ impl Scanner {
                     }
                 }
                 b':' if at_path_level => {
-                    self.on_path_value = self.key_buf == self.keys[self.keys_matched as usize - 1];
+                    self.on_path_value =
+                        self.key_buf == self.path.keys[self.keys_matched as usize - 1];
                 }
                 b',' if at_path_level => self.expect_key = true,
                 b'{' | b'[' => self.depth += 1,
                 b'}' | b']' => {
                     if at_path_level {
                         let n = self.keys_matched as usize - 1;
-                        let key = String::from_utf8_lossy(&self.keys[n]);
-                        return Err(not_found(format!("no key {key:?} in {}", self.path_to(n))));
+                        let key = String::from_utf8_lossy(&self.path.keys[n]);
+                        return Err(not_found(format!(
+                            "no key {key:?} in {}",
+                            self.path.prefix(n)
+                        )));
                     }
                     self.depth -= 1;
                 }
@@ -221,15 +294,6 @@ impl Scanner {
             }
         }
         Ok(None)
-    }
-
-    fn path_to(&self, n: usize) -> String {
-        let mut s = String::from("$");
-        for key in &self.keys[..n] {
-            s.push('.');
-            s.push_str(&String::from_utf8_lossy(key));
-        }
-        s
     }
 }
 
@@ -257,7 +321,7 @@ impl ArrayDecoder {
             .with_flatten(true)
             .build_decoder()?;
         Ok(Self {
-            scanner: Scanner::new(parse_path(path)?),
+            scanner: Scanner::new(Path::parse(path)?),
             decoder,
             schema,
         })
@@ -490,8 +554,29 @@ mod tests {
         assert_eq!(rows(&b).len(), 1);
         let root =
             r#" [{"date": "2026-01-01", "downloads": 1}, {"date": "2026-01-01", "downloads": 2}] "#;
-        let b = decode_slice(root.as_bytes(), "$[*]", schema(), 10).unwrap();
-        assert_eq!(rows(&b).len(), 2);
+        for path in ["$[*]", "$", ""] {
+            let b = decode_slice(root.as_bytes(), path, schema(), 10).unwrap();
+            assert_eq!(rows(&b).len(), 2);
+        }
+    }
+
+    #[test]
+    fn pointers() {
+        let keys = |p: &str| Path::parse(p).unwrap().keys;
+        assert_eq!(keys(""), Vec::<Vec<u8>>::new());
+        assert_eq!(keys("/"), vec![b"".to_vec()]);
+        assert_eq!(keys("/a/b"), vec![b"a".to_vec(), b"b".to_vec()]);
+        assert_eq!(
+            keys("/a~1b/m~0n/~01"),
+            vec![b"a/b".to_vec(), b"m~n".to_vec(), b"~1".to_vec()]
+        );
+        assert!(Path::parse("/a~2").is_err());
+        assert!(Path::parse("/a~").is_err());
+        let doc = r#"{"": [{"date": "2026-01-01", "downloads": 1}]}"#;
+        assert_eq!(
+            rows(&decode_slice(doc.as_bytes(), "/", schema(), 10).unwrap()).len(),
+            1
+        );
     }
 
     #[test]
@@ -518,8 +603,11 @@ mod tests {
             .contains("-1")
         );
         assert!(err(r#"{"data": [{"date""#, "$.data").contains("inside the array"));
-        assert!(parse_path("data").is_err());
-        assert!(parse_path("$.data[0]").is_err());
+        assert!(err(r#"{"a": {}}"#, "/a/b").contains(r#"no key "b" in "/a""#));
+        assert!(err(r#"{"a/b": {}}"#, "/a~1b").contains(r#"expected an array at "/a~1b""#));
+        assert!(err(r#"{}"#, "/a").contains(r#"no key "a" in """#));
+        assert!(Path::parse("data").is_err());
+        assert!(Path::parse("$.data[0]").is_err());
     }
 
     #[test]
