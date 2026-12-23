@@ -411,7 +411,7 @@ dependencies = [
 
 [[package]]
 name = "json2arrow"
-version = "0.1.0"
+version = "0.0.1-alpha.3"
 dependencies = [
  "arrow-array",
  "arrow-cast",
@@ -424,7 +424,7 @@ dependencies = [
 
 [[package]]
 name = "json2arrow-python"
-version = "0.0.1-alpha.2"
+version = "0.0.1-alpha.3"
 dependencies = [
  "arrow-array",
  "arrow-schema",
