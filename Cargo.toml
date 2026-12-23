@@ -1,13 +1,17 @@
 [workspace]
 members = [".", "python"]
 
+[workspace.package]
+version = "0.0.1-alpha.3"  # shared by the Rust crate and the Python package: maturin makes it 0.0.1a3
+
 [package]
 name = "json2arrow"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 license = "Apache-2.0"
 description = "Decode an array inside a JSON document straight into Arrow record batches"
 repository = "https://github.com/edgarrmondragon/json2arrow"
+publish = false
 
 [dependencies]
 arrow-array = "60"

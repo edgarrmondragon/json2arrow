@@ -125,7 +125,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          # v0.0.1a1 must publish json2arrow-0.0.1a1; python/Cargo.toml sets the version
+          # v0.0.1a1 must publish json2arrow-0.0.1a1; the root Cargo.toml sets the version
           version="${TAG#v}"
           ls dist
           test -f "dist/json2arrow-$version.tar.gz" || {

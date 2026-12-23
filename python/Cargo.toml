@@ -1,6 +1,6 @@
 [package]
 name = "json2arrow-python"
-version = "0.0.1-alpha.3"  # the Python package's version: maturin makes it 0.0.1a3
+version.workspace = true
 edition = "2024"
 license = "Apache-2.0"
 readme = "../README.md"
