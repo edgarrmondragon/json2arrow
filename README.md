@@ -1,20 +1,23 @@
-# json2arrow (prototype)
+# json2arrow
 
 Decode the array at a path inside a JSON document straight into Arrow record batches, with
 no DOM, no `Vec<Row>` and no Python objects in between.
 
 ```python
-import json2arrow, nanoarrow as na
+import json2arrow as j2a
 
-schema = na.struct({
-    "category": na.string(),
-    "date": na.date32(),
-    "downloads": na.uint32(),
-})
-reader = json2arrow.decode(
-    response.content, "$.data[*]", schema, constants=[("system_package", "requests")]
+schema = j2a.Schema([
+    j2a.Field("category", j2a.DataType.string()),
+    j2a.Field("date", j2a.DataType.date32()),
+    j2a.Field("downloads", j2a.DataType.uint32()),
+])
+reader = j2a.decode(
+    response.content,
+    "$.data[*]",
+    schema,
+    constants=[("system_package", "requests")],
 )
-# or, while downloading: json2arrow.decode_chunks(response.iter_bytes(), ...)
+# or, while downloading: j2a.decode_chunks(response.iter_bytes(), ...)
 adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stream__
 ```
 

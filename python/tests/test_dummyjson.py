@@ -13,7 +13,7 @@ import json
 import pathlib
 from typing import Any, Union
 
-import json2arrow
+import json2arrow as j2a
 import nanoarrow as na
 import pytest
 
@@ -98,7 +98,7 @@ def test_resource(resource: str) -> None:
         kind = merge(kind, kind_of(item))
     assert kind is not None
 
-    reader = json2arrow.decode(
+    reader = j2a.decode(
         body,
         f"$.{resource}[*]",
         arrow_type(kind),
@@ -114,7 +114,7 @@ def test_resource(resource: str) -> None:
 def test_resource_in_chunks(resource: str) -> None:
     body, items = load(resource)
     chunks = (body[i : i + 4096] for i in range(0, len(body), 4096))
-    reader = json2arrow.decode_chunks(
+    reader = j2a.decode_chunks(
         chunks,
         f"/{resource}",
         na.struct({"id": na.int64()}),
@@ -127,23 +127,35 @@ def test_timestamps_and_selected_fields() -> None:
     """Only some fields, ISO timestamps parsed to Arrow timestamps, nested selection."""
     body, items = load("products")
     utc = dt.UTC
-    schema = na.struct({
-        "sku": na.string(),
-        "dimensions": na.struct({"width": na.float64()}),
-        "reviews": na.list_(
-            na.struct({
-                "rating": na.int8(),
-                "date": na.timestamp("ms", timezone="UTC"),
-            })
+    schema = j2a.Schema([
+        j2a.Field(
+            "sku",
+            j2a.DataType.string(),
         ),
-        "meta": na.struct({"createdAt": na.timestamp("ms", timezone="UTC")}),
-    })
-    got = (
-        na
-        .ArrayStream(json2arrow.decode(body, "$.products", schema))
-        .read_all()
-        .to_pylist()
-    )
+        j2a.Field(
+            "dimensions",
+            j2a.DataType.struct([j2a.Field("width", j2a.DataType.float64())]),
+        ),
+        j2a.Field(
+            "reviews",
+            j2a.DataType.list(
+                j2a.DataType.struct([
+                    j2a.Field("rating", j2a.DataType.int8()),
+                    j2a.Field("date", j2a.DataType.timestamp("ms", timezone="UTC")),
+                ])
+            ),
+        ),
+        j2a.Field(
+            "meta",
+            j2a.DataType.struct([
+                j2a.Field(
+                    "createdAt",
+                    j2a.DataType.timestamp("ms", timezone="UTC"),
+                )
+            ]),
+        ),
+    ])
+    got = na.ArrayStream(j2a.decode(body, "$.products", schema)).read_all().to_pylist()
 
     def ts(s: str) -> dt.datetime:
         return dt.datetime.fromisoformat(s).astimezone(utc)
@@ -169,5 +181,5 @@ def test_wrong_type_is_reported() -> None:
     body, _ = load("todos")
     schema = na.struct({"completed": na.int64()})  # it's a bool
     with pytest.raises(Exception, match=r"completed.*false"):
-        for _ in na.c_array_stream(json2arrow.decode(body, "$.todos", schema)):
+        for _ in na.c_array_stream(j2a.decode(body, "$.todos", schema)):
             pass

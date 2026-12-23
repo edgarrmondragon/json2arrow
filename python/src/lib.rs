@@ -1,5 +1,7 @@
 //! Python bindings: decode JSON bytes (or a stream of chunks) into an Arrow C stream.
 
+mod schema;
+
 use std::sync::Arc;
 
 use arrow_array::{
@@ -324,4 +326,7 @@ fn py_to_arrow(e: PyErr) -> ArrowError {
 mod _native {
     #[pymodule_export]
     use super::{decode, decode_chunks};
+
+    #[pymodule_export]
+    use super::schema::{DataTypeBuilder, FieldBuilder, SchemaBuilder};
 }

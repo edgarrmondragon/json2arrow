@@ -1,5 +1,6 @@
 import sys
 from collections.abc import Iterable, Sequence
+from typing import Literal, Self
 
 if sys.version_info >= (3, 12):
     from collections.abc import Buffer
@@ -8,7 +9,7 @@ else:
 
 from ._typing import ArrowSchemaExportable, ArrowStreamExportable, ConstantValue
 
-__all__ = ["decode", "decode_chunks"]
+__all__ = ["DataType", "Field", "Schema", "decode", "decode_chunks"]
 
 def decode(
     data: Buffer,
@@ -58,3 +59,79 @@ def decode_chunks(
     the document anywhere. An exception raised by
     `chunks` is passed on to the consumer.
     """
+
+class DataType:
+    """An Arrow data type."""
+
+    @staticmethod
+    def from_arrow(input: ArrowSchemaExportable) -> DataType:
+        """Copy a type from any object with `__arrow_c_schema__`."""
+    @staticmethod
+    def bool() -> DataType: ...
+    @staticmethod
+    def int8() -> DataType: ...
+    @staticmethod
+    def int16() -> DataType: ...
+    @staticmethod
+    def int32() -> DataType: ...
+    @staticmethod
+    def int64() -> DataType: ...
+    @staticmethod
+    def uint8() -> DataType: ...
+    @staticmethod
+    def uint16() -> DataType: ...
+    @staticmethod
+    def uint32() -> DataType: ...
+    @staticmethod
+    def uint64() -> DataType: ...
+    @staticmethod
+    def float16() -> DataType: ...
+    @staticmethod
+    def float32() -> DataType: ...
+    @staticmethod
+    def float64() -> DataType: ...
+    @staticmethod
+    def string() -> DataType: ...
+    @staticmethod
+    def date32() -> DataType: ...
+    @staticmethod
+    def decimal128(precision: int, scale: int) -> DataType:
+        """A decimal with `precision` digits (1 to 38), `scale` of them after the point."""
+    @staticmethod
+    def timestamp(
+        unit: Literal["s", "ms", "us", "ns"],
+        timezone: str | None = None,
+    ) -> DataType:
+        """A timestamp in `unit`, in `timezone` if given."""
+    @staticmethod
+    def list(item: ArrowSchemaExportable) -> DataType:
+        """A list of `item`, a type or a `Field`. Items are nullable unless a `Field` says
+        otherwise.
+        """
+    @staticmethod
+    def struct(fields: Sequence[ArrowSchemaExportable]) -> DataType:
+        """A struct of `fields`, given as for `Schema`."""
+    def __arrow_c_schema__(self) -> object: ...
+
+class Field:
+    """A named, typed column. `type` is a `DataType` or any object with `__arrow_c_schema__`."""
+
+    def __new__(
+        cls,
+        name: str,
+        type: ArrowSchemaExportable,
+        nullable: bool = True,
+    ) -> Self: ...
+    def __arrow_c_schema__(self) -> object: ...
+
+class Schema:
+    """The columns to decode. `fields` are `Field`s or any objects with `__arrow_c_schema__`."""
+
+    def __new__(cls, fields: Sequence[ArrowSchemaExportable]) -> Self: ...
+    @staticmethod
+    def from_arrow(input: ArrowSchemaExportable) -> Schema:
+        """Copy a schema from any object with `__arrow_c_schema__`."""
+    @property
+    def names(self) -> list[str]:
+        """The field names, in order."""
+    def __arrow_c_schema__(self) -> object: ...
