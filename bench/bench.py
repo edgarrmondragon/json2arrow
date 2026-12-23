@@ -17,8 +17,8 @@ import subprocess
 import sys
 import time
 
+import meteorjson
 import nanoarrow as na
-import orjson
 import pyarrow as pa
 
 import json2arrow
@@ -127,8 +127,8 @@ METHODS = {
     "json.loads + nanoarrow build_batch": lambda b: (
         build_batch(json.loads(b)["data"], PACKAGE).length
     ),
-    "orjson.loads + nanoarrow build_batch": lambda b: (
-        build_batch(orjson.loads(b)["data"], PACKAGE).length
+    "meteorjson.loads + nanoarrow build_batch": lambda b: (
+        build_batch(meteorjson.loads(b)["data"], PACKAGE).length
     ),
     "json.loads + pyarrow from_pylist": lambda b: pyarrow_from_pylist(b).num_rows,
     "json.loads only (for reference)": lambda b: len(json.loads(b)["data"]),
@@ -204,7 +204,7 @@ def main():
     for path in files:
         body = pathlib.Path(path).read_bytes()
         check(body)
-        rows = len(orjson.loads(body)["data"])
+        rows = len(meteorjson.loads(body)["data"])
         large = len(body) > 10 * 2**20
         print(f"\n{os.path.basename(path)}: {rows} rows, {human(len(body))}")
         print(

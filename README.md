@@ -80,7 +80,7 @@ Real pypistats responses (25–170 KiB) and a synthetic 1M-row response (55 MiB,
 | method | 25 KiB | 170 KiB | 55 MiB | peak RSS, 55 MiB |
 |---|---|---|---|---|
 | `json.loads` + nanoarrow `build_batch` (basic-nanoarrow branch) | 0.22 ms | 1.66 ms | 699 ms | 477 MiB |
-| `orjson.loads` + `build_batch` | 0.15 ms | 1.20 ms | 540 ms | 487 MiB |
+| `meteorjson.loads` + `build_batch` | 0.15 ms | 1.20 ms | 540 ms | 487 MiB |
 | `json.loads` + pyarrow `from_pylist` (main) | 0.18 ms | 1.29 ms | 585 ms | 471 MiB |
 | `json.loads` alone, for reference | 0.11 ms | 0.96 ms | 428 ms | 387 MiB |
 | **`json2arrow.decode`** | **0.06 ms** | **0.49 ms** | **154 ms** | **2 MiB** |
@@ -145,7 +145,7 @@ json2arrow takes the schema and path at runtime.
 ```sh
 cargo test                                   # Rust unit tests
 cargo bench --bench pypistats                # Rust benchmark
-uv venv .venv && uv pip install --python .venv/bin/python . nanoarrow pyarrow pytest mypy orjson
+uv venv .venv && uv pip install --python .venv/bin/python . nanoarrow pyarrow pytest mypy meteorjson
 .venv/bin/pytest && .venv/bin/mypy           # Python tests, strict typing
 .venv/bin/python -m mypy.stubtest json2arrow # stubs vs. the compiled module
 .venv/bin/python bench/bench.py              # Python benchmark (pypistats)
