@@ -6,6 +6,6 @@ extend-select = [
 ]
 
 [lint.per-file-ignores]
-"python/tests/**.py" = [
+"tests/**.py" = [
     "undocumented-public-function",
 ]

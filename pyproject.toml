@@ -41,7 +41,8 @@ typing = [
 
 [tool.maturin]
 module-name = "json2arrow._native"
-python-source = "."
+python-source = "src"
+manifest-path = "rust/python/Cargo.toml"
 exclude = [ "**/__pycache__/**", "**/*.pyc" ]
 features = [ "pyo3/extension-module" ]
 strip = true  # the release profile keeps debug info for profiling; wheels don't need it
@@ -50,9 +51,8 @@ strip = true  # the release profile keeps debug info for profiling; wheels don't
 cache-keys = [
   { file = "pyproject.toml" },
   { file = "Cargo.toml" },
-  { file = "src/**/*.rs" },
-  { file = "../Cargo.toml" },
-  { file = "../src/**/*.rs" },
+  { file = "rust/**/*.rs" },
+  { file = "rust/python/Cargo.toml" },
   { git = { commit = true } },
 ]
 
@@ -60,7 +60,8 @@ cache-keys = [
 table_format = "long"
 
 [tool.mypy]
-files = [ "json2arrow", "tests" ]
+mypy_path = "src"
+files = [ "src/json2arrow", "tests" ]
 warn_unreachable = true
 enable_error_code = [ "ignore-without-code", "redundant-expr", "truthy-bool" ]
 strict = true

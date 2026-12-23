@@ -13,11 +13,12 @@ import json
 import pathlib
 from typing import Any, Union
 
-import json2arrow as j2a
 import nanoarrow as na
 import pytest
 
-DATA = pathlib.Path(__file__).parents[2] / "data" / "dummyjson"
+import json2arrow as j2a
+
+DATA = pathlib.Path(__file__).parents[1] / "data" / "dummyjson"
 RESOURCES = sorted(p.stem for p in DATA.glob("*.json"))
 
 # A JSON value's type: a scalar name, ("list", item) or ("struct", {key: type}).

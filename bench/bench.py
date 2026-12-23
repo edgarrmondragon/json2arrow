@@ -17,10 +17,11 @@ import subprocess
 import sys
 import time
 
-import json2arrow
 import nanoarrow as na
 import orjson
 import pyarrow as pa
+
+import json2arrow
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 PACKAGE = "requests"

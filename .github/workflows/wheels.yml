@@ -45,7 +45,7 @@ jobs:
         with:
           target: ${{ matrix.platform.target }}
           manylinux: auto
-          args: --release --out dist -m python/Cargo.toml
+          args: --release --out dist
 
       - name: Install uv
         if: matrix.platform.test
@@ -56,11 +56,10 @@ jobs:
       - name: Test the wheel on the oldest and newest supported Python
         if: matrix.platform.test
         shell: bash
-        working-directory: python
         env:
           TOX_ENV: 3.11,3.14
         run: |
-          uvx --with tox-uv tox run --installpkg ../dist/*.whl
+          uvx --with tox-uv tox run --installpkg dist/*.whl
 
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -82,7 +81,6 @@ jobs:
           enable-cache: false
 
       - name: Run mypy and ty
-        working-directory: python
         run: uvx --with tox-uv tox run -e typing
 
   sdist:
@@ -97,7 +95,7 @@ jobs:
         uses: PyO3/maturin-action@v1.51.0
         with:
           command: sdist
-          args: --out dist -m python/Cargo.toml
+          args: --out dist
 
       - uses: actions/upload-artifact@v7.0.2
         with:
