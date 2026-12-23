@@ -165,8 +165,9 @@ macOS arm64/x86_64, Windows x64) and the sdist on every push and pull request, a
 each wheel on Python 3.11 and 3.14 (except Linux aarch64, which is cross-compiled). A `v*`
 tag also publishes them to PyPI through trusted publishing.
 
-1. Set the version in `python/Cargo.toml`, in Cargo's form: `0.0.1-alpha.1` becomes
-   `0.0.1a1` on PyPI. `pyproject.toml` takes it from there (`dynamic = ["version"]`).
+1. Set the version under `[workspace.package]` in the root `Cargo.toml`, in Cargo's form:
+   `0.0.1-alpha.1` becomes `0.0.1a1` on PyPI. Both crates inherit it, and `pyproject.toml`
+   takes it from there (`dynamic = ["version"]`).
 1. Commit, then tag with the PyPI form and push the tag: `git tag v0.0.1a1 && git push origin v0.0.1a1`. The publish job fails if the tag doesn't match the built version.
 
 [rfc 6901]: https://www.rfc-editor.org/rfc/rfc6901
