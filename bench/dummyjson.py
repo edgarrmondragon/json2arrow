@@ -7,13 +7,12 @@ import sys
 import time
 import urllib.request
 
-sys.path.insert(
-    0, str(__import__("pathlib").Path(__file__).parents[1] / "python" / "tests")
-)
-import json2arrow
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).parents[1] / "tests"))
 import nanoarrow as na
 import pyarrow as pa
 import test_dummyjson as t
+
+import json2arrow
 
 
 def bench(fn, budget=0.7):

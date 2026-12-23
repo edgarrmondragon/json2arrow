@@ -6,15 +6,16 @@ import mmap
 import pathlib
 from typing import TYPE_CHECKING, Any
 
-import json2arrow as j2a
 import nanoarrow as na
 import pytest
+
+import json2arrow as j2a
 from json2arrow import ArrowStreamExportable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-DATA = pathlib.Path(__file__).parents[2] / "data"
+DATA = pathlib.Path(__file__).parents[1] / "data"
 SCHEMA = j2a.Schema([
     j2a.Field("id", j2a.DataType.int64()),
     j2a.Field("name", j2a.DataType.string()),

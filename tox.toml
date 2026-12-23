@@ -11,8 +11,8 @@ package = "skip"
 dependency_groups = [ "dev" ]
 commands = [
   [ "python", "-c", "import nanoarrow; print(nanoarrow.__version__)" ],
-  [ "mypy", "json2arrow", "tests" ],
-  [ "ty", "check", "json2arrow", "tests" ],
+  [ "mypy", "src/json2arrow", "tests" ],
+  [ "ty", "check", "src/json2arrow", "tests" ],
 ]
 [env_run_base]
 description = "run tests on Python {py_dot_ver}"

@@ -23,9 +23,9 @@ adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stre
 
 ## How it works
 
-1. **Scanner** (`src/lib.rs`): walks the document byte by byte only until it reaches the
+1. **Scanner** (`rust/core/lib.rs`): walks the document byte by byte only until it reaches the
    target array, matching the keys of the objects on the path and skipping their siblings.
-1. **Bracket matcher** (`src/structural.rs`): finds the array's closing `]` 64 bytes at a
+1. **Bracket matcher** (`rust/core/structural.rs`): finds the array's closing `]` 64 bytes at a
    time, using simdjson's stage-1 technique (NEON bitmasks, escape handling, prefix XOR for
    string state). It runs at about 11 GB/s, so the second pass over the array costs about
    3% of total time.
@@ -38,7 +38,7 @@ adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stre
 ## Python
 
 `decode(data, path, schema, *, batch_size=8192, constants=None)` and
-`decode_chunks(chunks, path, schema, ...)` (`python/`, built with pyo3 and pyo3-arrow) need
+`decode_chunks(chunks, path, schema, ...)` (`rust/python/`, built with pyo3 and pyo3-arrow) need
 Python 3.11 or later. The wheel uses the stable ABI (`abi3`), so one wheel per platform
 covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
 
@@ -67,7 +67,7 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   schema raises `ValueError` from the call. The object is pyo3-arrow's
   `arro3.core.RecordBatchReader`; its other methods (`read_all`, `schema`, ...) need
   `arro3-core` installed.
-- **Types:** hand-written stubs (`json2arrow/_native.pyi`, `py.typed`), checked against
+- **Types:** hand-written stubs (`src/json2arrow/_native.pyi`, `py.typed`), checked against
   the compiled module by mypy's `stubtest`.
 
 ## Results (Apple Silicon, release build)
@@ -105,7 +105,7 @@ of structs (`carts`, `products`), floats, booleans
 | todos | 254 | 19 KiB | 0.09 ms | 0.14 ms | 0.07 ms |
 | users | 208 | 282 KiB | 1.24 ms | 1.84 ms | 0.80 ms |
 
-`python/tests/test_dummyjson.py` checks every decoded value against `json.loads`, and ISO
+`tests/test_dummyjson.py` checks every decoded value against `json.loads`, and ISO
 timestamps (`2024-05-23T08:56:21.618Z`) decoded to `timestamp[ms, UTC]`.
 
 **Rust** (`cargo bench --bench pypistats`): the ADBC driver's batch (dictionary columns)
@@ -145,18 +145,19 @@ json2arrow takes the schema and path at runtime.
 ```sh
 cargo test                                   # Rust unit tests
 cargo bench --bench pypistats                # Rust benchmark
-uv venv .venv && uv pip install --python .venv/bin/python ./python nanoarrow pyarrow pytest mypy orjson
-(cd python && ../.venv/bin/pytest && ../.venv/bin/mypy)   # Python tests, strict typing
-(cd /tmp && /path/to/.venv/bin/python -m mypy.stubtest json2arrow)  # stubs vs. the compiled module
+uv venv .venv && uv pip install --python .venv/bin/python . nanoarrow pyarrow pytest mypy orjson
+.venv/bin/pytest && .venv/bin/mypy           # Python tests, strict typing
+.venv/bin/python -m mypy.stubtest json2arrow # stubs vs. the compiled module
 .venv/bin/python bench/bench.py              # Python benchmark (pypistats)
 .venv/bin/python bench/dummyjson.py          # Python benchmark (dummyjson), plus one live request
-uvx maturin build --release -m python/Cargo.toml -o dist   # one cp311-abi3 wheel per platform
+uvx maturin build --release -o dist          # one cp311-abi3 wheel per platform
 uvx abi3audit --strict dist/*.whl
 ```
 
-Run Python tools through the venv's `pytest` executable or from outside `python/`: with
-`python -m` from inside it, the source package shadows the installed one, which has the
-compiled module.
+`pyproject.toml` and the Python tests are at the root; `rust/core/` holds the core
+crate (its manifest is the root `Cargo.toml`), `rust/python/` the binding crate, and `src/`
+the `json2arrow` package. Don't run `python -m` from inside `src/`: the source package would
+shadow the installed one, which has the compiled module.
 
 ## Releasing
 
