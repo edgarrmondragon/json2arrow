@@ -50,8 +50,12 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   `a/b`, `""` for the root) or as a JSONPath subset (`$`, `.key` segments, an optional
   `[*]`: `$.data[*]`, `$[*]`), which a Singer SDK `records_jsonpath` usually is. Either
   form only steps through object keys.
-- **Schema:** any object with `__arrow_c_schema__`, such as a nanoarrow struct type or a
-  pyarrow schema.
+- **Schema:** a `json2arrow.Schema`, or any object with `__arrow_c_schema__`, such as a
+  nanoarrow struct type or a pyarrow schema. `Schema([Field(name, type, nullable=True), ...])`
+  takes types from `DataType`: `bool`, `int8` to `int64`, `uint8` to `uint64`, `float16` to
+  `float64`, `string`, `date32`, `decimal128(precision, scale)`,
+  `timestamp(unit, timezone=None)`, `list(item)` and `struct(fields)`. For any other type,
+  pass a nanoarrow or pyarrow one to `Field`.
 - **Constants:** `constants=[(name, value), ...]` appends columns with the same value in
   every row. A Python scalar gets an inferred, non-nullable type (`str`, `int` → `int64`,
   `float` → `float64`, `bool`, `bytes`, `date` → `date32`, `datetime` → `timestamp[us]`,

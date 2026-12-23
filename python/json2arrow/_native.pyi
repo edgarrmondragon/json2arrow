@@ -1,6 +1,6 @@
 import sys
 from collections.abc import Iterable, Sequence
-from typing import Literal, Self
+from typing import Literal, Self, final
 
 if sys.version_info >= (3, 12):
     from collections.abc import Buffer
@@ -60,6 +60,7 @@ def decode_chunks(
     `chunks` is passed on to the consumer.
     """
 
+@final
 class DataType:
     """An Arrow data type."""
 
@@ -113,6 +114,7 @@ class DataType:
         """A struct of `fields`, given as for `Schema`."""
     def __arrow_c_schema__(self) -> object: ...
 
+@final
 class Field:
     """A named, typed column. `type` is a `DataType` or any object with `__arrow_c_schema__`."""
 
@@ -124,6 +126,7 @@ class Field:
     ) -> Self: ...
     def __arrow_c_schema__(self) -> object: ...
 
+@final
 class Schema:
     """The columns to decode. `fields` are `Field`s or any objects with `__arrow_c_schema__`."""
 

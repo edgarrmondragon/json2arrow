@@ -438,10 +438,9 @@ def test_bad_inputs() -> None:
         j2a.decode(memoryview(b"\0" * 8).cast("I"), "$.data", SCHEMA)
     with pytest.raises(TypeError):
         j2a.decode_chunks(42, "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    chunks: Any = ['{"data": []}']
     with pytest.raises(Exception, match="str"):
-        consume(
-            j2a.decode_chunks(['{"data": []}'], "$.data", SCHEMA)  # ty: ignore[invalid-argument-type]
-        )  # mypy: ignore[list-item]
+        consume(j2a.decode_chunks(chunks, "$.data", SCHEMA))
 
 
 def test_stream_is_single_use() -> None:
