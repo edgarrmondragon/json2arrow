@@ -6,7 +6,7 @@ import mmap
 import pathlib
 from typing import TYPE_CHECKING, Any
 
-import json2arrow
+import json2arrow as j2a
 import nanoarrow as na
 import pytest
 from json2arrow import ArrowStreamExportable
@@ -15,8 +15,10 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 DATA = pathlib.Path(__file__).parents[2] / "data"
-
-SCHEMA = na.struct({"id": na.int64(), "name": na.string()})
+SCHEMA = j2a.Schema([
+    j2a.Field("id", j2a.DataType.int64()),
+    j2a.Field("name", j2a.DataType.string()),
+])
 
 DOC = b"""{
   "meta": {"data": "not this one", "s": "]}\\"["},
@@ -52,7 +54,7 @@ def consume(reader: ArrowStreamExportable) -> None:
 
 
 def test_decode() -> None:
-    assert rows(json2arrow.decode(DOC, "$.data[*]", SCHEMA)) == DOC_ROWS
+    assert rows(j2a.decode(DOC, "$.data[*]", SCHEMA)) == DOC_ROWS
 
 
 @pytest.mark.parametrize(
@@ -66,19 +68,19 @@ def test_decode() -> None:
     ids=["bytearray", "memoryview", "memoryview-of-bytearray", "sliced-memoryview"],
 )
 def test_buffers(make: Any) -> None:
-    assert rows(json2arrow.decode(make(DOC), "$.data", SCHEMA)) == DOC_ROWS
+    assert rows(j2a.decode(make(DOC), "$.data", SCHEMA)) == DOC_ROWS
 
 
 def test_strided_buffer_is_copied() -> None:
     doubled = bytes(b for c in DOC for b in (c, 0x20))
     view = memoryview(doubled)[::2]
     assert not view.c_contiguous
-    assert rows(json2arrow.decode(view, "$.data", SCHEMA)) == DOC_ROWS
+    assert rows(j2a.decode(view, "$.data", SCHEMA)) == DOC_ROWS
 
 
 def test_writable_buffer_is_copied() -> None:
     data = bytearray(DOC)
-    reader = json2arrow.decode(data, "$.data", SCHEMA)
+    reader = j2a.decode(data, "$.data", SCHEMA)
     data[:] = b'{"data": []}'  # allowed: no export is held, and decoding sees the copy
     assert rows(reader) == DOC_ROWS
 
@@ -87,7 +89,7 @@ def test_read_only_mmap_is_read_in_place(tmp_path: pathlib.Path) -> None:
     path = tmp_path / "doc.json"
     path.write_bytes(DOC)
     with path.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-        reader = json2arrow.decode(m, "$.data", SCHEMA)
+        reader = j2a.decode(m, "$.data", SCHEMA)
         with pytest.raises(BufferError):
             m.close()  # the reader holds an export of the mapping: no copy was made
         assert rows(reader) == DOC_ROWS
@@ -99,7 +101,7 @@ def test_writable_mmap_is_copied(tmp_path: pathlib.Path) -> None:
     path.write_bytes(DOC)
     with path.open("r+b") as f:
         m = mmap.mmap(f.fileno(), 0)
-        reader = json2arrow.decode(m, "$.data", SCHEMA)
+        reader = j2a.decode(m, "$.data", SCHEMA)
         m.close()  # no export held
         assert rows(reader) == DOC_ROWS
 
@@ -107,7 +109,7 @@ def test_writable_mmap_is_copied(tmp_path: pathlib.Path) -> None:
 def test_buffer_chunks() -> None:
     view = memoryview(DOC)
     chunks = [view[i : i + 10] for i in range(0, len(DOC), 10)]
-    assert rows(json2arrow.decode_chunks(chunks, "$.data", SCHEMA)) == DOC_ROWS
+    assert rows(j2a.decode_chunks(chunks, "$.data", SCHEMA)) == DOC_ROWS
 
 
 @pytest.mark.parametrize(
@@ -126,23 +128,26 @@ def test_buffer_chunks() -> None:
     ],
 )
 def test_paths(doc: bytes, path: str) -> None:
-    assert rows(json2arrow.decode(doc, path, SCHEMA)) == [{"id": 1, "name": None}]
+    assert rows(j2a.decode(doc, path, SCHEMA)) == [{"id": 1, "name": None}]
 
 
 def test_types() -> None:
-    schema = na.struct({
-        "date": na.date32(),
-        "count": na.uint32(),
-        "ratio": na.float64(),
-        "ok": na.bool_(),
-        "tags": na.list_(na.string()),
-        "owner": na.struct({"login": na.string()}),
-    })
+    schema = j2a.Schema([
+        j2a.Field("date", j2a.DataType.date32()),
+        j2a.Field("count", j2a.DataType.uint32()),
+        j2a.Field("ratio", j2a.DataType.float64()),
+        j2a.Field("ok", j2a.DataType.bool()),
+        j2a.Field("tags", j2a.DataType.list(j2a.DataType.string())),
+        j2a.Field(
+            "owner",
+            j2a.DataType.struct([j2a.Field("login", j2a.DataType.string())]),
+        ),
+    ])
     doc = (
         b'{"data": [{"date": "2026-12-09", "count": 4294967295, "ratio": 0.5, "ok": true,'
         b' "tags": ["a", "b"], "owner": {"login": "me", "id": 7}}]}'
     )
-    assert rows(json2arrow.decode(doc, "$.data", schema)) == [
+    assert rows(j2a.decode(doc, "$.data", schema)) == [
         {
             "date": dt.date(2026, 12, 9),
             "count": 2**32 - 1,
@@ -155,7 +160,7 @@ def test_types() -> None:
 
 
 def test_constants() -> None:
-    reader = json2arrow.decode(
+    reader = j2a.decode(
         b'{"data": [{"id": 1}, {"id": 2}]}',
         "$.data",
         SCHEMA,
@@ -170,11 +175,11 @@ THREE_ROWS = b'{"data": [{"id": 1}, {"id": 2}, {"id": 3}]}'
 
 
 def constant_columns(
-    constants: list[tuple[str, json2arrow.ConstantValue]],
+    constants: list[tuple[str, j2a.ConstantValue]],
 ) -> tuple[list[Any], list[dict[str, Any]]]:
     """The constant fields' schemas, and the rows, decoded in batches of 2 so the
     values are repeated across batches of different lengths."""
-    reader = json2arrow.decode(
+    reader = j2a.decode(
         THREE_ROWS,
         "$.data",
         SCHEMA,
@@ -230,7 +235,7 @@ UTC = dt.UTC
     ],
 )
 def test_scalar_constants(
-    value: json2arrow.ConstantValue,
+    value: j2a.ConstantValue,
     type_: Any,
     expected: object,
 ) -> None:
@@ -263,7 +268,7 @@ def test_arrow_array_constants_keep_type_and_nullability() -> None:
 def test_dictionary_constant() -> None:
     pa = pytest.importorskip("pyarrow")
     value = pa.array(["requests"]).dictionary_encode()
-    reader = json2arrow.decode(
+    reader = j2a.decode(
         THREE_ROWS,
         "$.data",
         SCHEMA,
@@ -290,22 +295,22 @@ def test_bad_constant_values(
     value: Any, error: type[Exception], match: str | None
 ) -> None:
     with pytest.raises(error, match=match):
-        json2arrow.decode(DOC, "$.data", SCHEMA, constants=[("c", value)])
+        j2a.decode(DOC, "$.data", SCHEMA, constants=[("c", value)])
 
 
 def test_batch_size() -> None:
     doc = json.dumps({"data": [{"id": i} for i in range(5)]}).encode()
-    assert batch_lengths(json2arrow.decode(doc, "$.data", SCHEMA, batch_size=2)) == [
+    assert batch_lengths(j2a.decode(doc, "$.data", SCHEMA, batch_size=2)) == [
         2,
         2,
         1,
     ]
 
 
-@pytest.mark.parametrize("decode", [json2arrow.decode, json2arrow.decode_chunks])
+@pytest.mark.parametrize("decode", [j2a.decode, j2a.decode_chunks])
 def test_zero_batch_size_is_rejected(decode: Any) -> None:
     # It used to hang the first read, without the GIL, so it couldn't be interrupted
-    data = DOC if decode is json2arrow.decode else [DOC]
+    data = DOC if decode is j2a.decode else [DOC]
     with pytest.raises(ValueError, match="batch_size must be at least 1"):
         decode(data, "$.data", SCHEMA, batch_size=0)
 
@@ -319,11 +324,11 @@ def test_duplicate_constant_names_are_rejected(
     constants: list[tuple[str, str]],
 ) -> None:
     with pytest.raises(ValueError, match="same name as another column"):
-        json2arrow.decode(DOC, "$.data", SCHEMA, constants=constants)
+        j2a.decode(DOC, "$.data", SCHEMA, constants=constants)
 
 
 def test_empty_array_keeps_schema() -> None:
-    stream = na.ArrayStream(json2arrow.decode(b'{"data": []}', "$.data", SCHEMA))
+    stream = na.ArrayStream(j2a.decode(b'{"data": []}', "$.data", SCHEMA))
     assert [f.name for f in stream.schema.fields] == ["id", "name"]
     assert list(stream.iter_py()) == []
 
@@ -331,7 +336,7 @@ def test_empty_array_keeps_schema() -> None:
 @pytest.mark.parametrize("chunk_size", [1, 2, 3, 7, 64, 65, 1000])
 def test_chunks_split_anywhere(chunk_size: int) -> None:
     chunks = (DOC[i : i + chunk_size] for i in range(0, len(DOC), chunk_size))
-    assert rows(json2arrow.decode_chunks(chunks, "$.data", SCHEMA)) == DOC_ROWS
+    assert rows(j2a.decode_chunks(chunks, "$.data", SCHEMA)) == DOC_ROWS
 
 
 def test_chunks_are_pulled_lazily() -> None:
@@ -342,7 +347,7 @@ def test_chunks_are_pulled_lazily() -> None:
             pulled.append(piece)
             yield piece
 
-    reader = json2arrow.decode_chunks(chunks(), "$.data", SCHEMA)
+    reader = j2a.decode_chunks(chunks(), "$.data", SCHEMA)
     assert pulled == []
     consume(reader)
     assert len(pulled) == 3
@@ -350,12 +355,12 @@ def test_chunks_are_pulled_lazily() -> None:
 
 def test_real_response() -> None:
     body = (DATA / "requests-system.json").read_bytes()
-    schema = na.struct({
-        "category": na.string(),
-        "date": na.date32(),
-        "downloads": na.uint32(),
-    })
-    got = rows(json2arrow.decode(body, "$.data[*]", schema))
+    schema = j2a.Schema([
+        j2a.Field("category", j2a.DataType.string()),
+        j2a.Field("date", j2a.DataType.date32()),
+        j2a.Field("downloads", j2a.DataType.uint32()),
+    ])
+    got = rows(j2a.decode(body, "$.data[*]", schema))
     expected = [
         {**row, "date": dt.date.fromisoformat(row["date"])}
         for row in json.loads(body)["data"]
@@ -378,7 +383,7 @@ def test_real_response() -> None:
 )
 def test_invalid_path(path: str) -> None:
     with pytest.raises(ValueError, match="invalid path"):
-        json2arrow.decode(b"{}", path, SCHEMA)
+        j2a.decode(b"{}", path, SCHEMA)
 
 
 @pytest.mark.parametrize(
@@ -392,7 +397,7 @@ def test_invalid_path(path: str) -> None:
     ],
 )
 def test_document_errors_surface_when_consumed(doc: bytes, error: str) -> None:
-    reader = json2arrow.decode(doc, "$.data", SCHEMA)  # doesn't raise: decoding is lazy
+    reader = j2a.decode(doc, "$.data", SCHEMA)  # doesn't raise: decoding is lazy
     with pytest.raises(Exception, match=error):
         consume(reader)
 
@@ -404,16 +409,16 @@ def test_missing_or_repeated_commas_are_accepted() -> None:
         b'{"data": [{"id": 1} {"id": 2}]}',
         b'{"data": [{"id": 1},, {"id": 2}]}',
     ):
-        assert [r["id"] for r in rows(json2arrow.decode(doc, "$.data", SCHEMA))] == [
+        assert [r["id"] for r in rows(j2a.decode(doc, "$.data", SCHEMA))] == [
             1,
             2,
         ]
 
 
 def test_out_of_range() -> None:
-    schema = na.struct({"n": na.uint32()})
+    schema = j2a.Schema([j2a.Field("n", j2a.DataType.uint32())])
     with pytest.raises(Exception, match="-1"):
-        consume(json2arrow.decode(b'{"data": [{"n": -1}]}', "$.data", schema))
+        consume(j2a.decode(b'{"data": [{"n": -1}]}', "$.data", schema))
 
 
 def test_chunk_iterator_error_is_passed_on() -> None:
@@ -423,22 +428,24 @@ def test_chunk_iterator_error_is_passed_on() -> None:
         raise ConnectionError(msg)
 
     with pytest.raises(Exception, match="connection reset"):
-        consume(json2arrow.decode_chunks(chunks(), "$.data", SCHEMA))
+        consume(j2a.decode_chunks(chunks(), "$.data", SCHEMA))
 
 
 def test_bad_inputs() -> None:
     with pytest.raises(TypeError, match="not str"):
-        json2arrow.decode("a str", "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        j2a.decode("a str", "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError, match="buffer of bytes"):
-        json2arrow.decode(memoryview(b"\0" * 8).cast("I"), "$.data", SCHEMA)
+        j2a.decode(memoryview(b"\0" * 8).cast("I"), "$.data", SCHEMA)
     with pytest.raises(TypeError):
-        json2arrow.decode_chunks(42, "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        j2a.decode_chunks(42, "$.data", SCHEMA)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(Exception, match="str"):
-        consume(json2arrow.decode_chunks(['{"data": []}'], "$.data", SCHEMA))  # mypy: ignore[list-item]  # ty: ignore[invalid-argument-type]
+        consume(
+            j2a.decode_chunks(['{"data": []}'], "$.data", SCHEMA)  # ty: ignore[invalid-argument-type]
+        )  # mypy: ignore[list-item]
 
 
 def test_stream_is_single_use() -> None:
-    reader = json2arrow.decode(DOC, "$.data", SCHEMA)
+    reader = j2a.decode(DOC, "$.data", SCHEMA)
     consume(reader)
     with pytest.raises(Exception, match=r"(?i)closed"):
         consume(reader)
@@ -447,5 +454,112 @@ def test_stream_is_single_use() -> None:
 def test_pyarrow() -> None:
     pa = pytest.importorskip("pyarrow")
     schema = pa.schema([("id", pa.int64()), ("name", pa.string())])
-    table = pa.table(json2arrow.decode(DOC, "$.data", schema))
+    table = pa.table(j2a.decode(DOC, "$.data", schema))
     assert table.to_pylist() == DOC_ROWS
+
+
+def test_schema_builders() -> None:
+    pa = pytest.importorskip("pyarrow")
+    T, F = j2a.DataType, j2a.Field
+    schema = j2a.Schema([
+        F("a", T.bool()),
+        F("b", T.int64(), nullable=False),
+        F("c", T.uint32()),
+        F("d", T.float16()),
+        F("e", T.float64()),
+        F("f", T.string()),
+        F("g", T.date32()),
+        F("h", pa.list_(pa.int8())),
+        F("i", T.from_arrow(pa.timestamp("us", "UTC"))),
+    ])
+    expected = pa.schema([
+        pa.field("a", pa.bool_()),
+        pa.field("b", pa.int64(), nullable=False),
+        pa.field("c", pa.uint32()),
+        pa.field("d", pa.float16()),
+        pa.field("e", pa.float64()),
+        pa.field("f", pa.string()),
+        pa.field("g", pa.date32()),
+        pa.field("h", pa.list_(pa.int8())),
+        pa.field("i", pa.timestamp("us", "UTC")),
+    ])
+    assert schema.names == list("abcdefghi")
+    assert pa.schema(schema) == expected
+    assert pa.schema(j2a.Schema.from_arrow(expected)) == expected
+    with pytest.raises(ValueError, match="__arrow_c_schema__"):
+        F("a", "int64")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]pa.field("c", pa.float64()),
+
+
+def test_nested_schema_builders() -> None:
+    pa = pytest.importorskip("pyarrow")
+    T, F = j2a.DataType, j2a.Field
+    point = T.struct([F("x", T.int64(), nullable=False), F("y", T.string())])
+    schema = j2a.Schema([
+        F("tags", T.list(T.string())),
+        F("ids", T.list(F("id", T.int64(), nullable=False))),
+        F("pa", T.list(pa.int64())),
+        F("point", point),
+        F("points", T.list(point)),
+    ])
+    pa_point = pa.struct([
+        pa.field("x", pa.int64(), nullable=False),
+        pa.field("y", pa.string()),
+    ])
+    expected = pa.schema([
+        pa.field("tags", pa.list_(pa.string())),
+        pa.field("ids", pa.list_(pa.field("id", pa.int64(), nullable=False))),
+        pa.field("pa", pa.list_(pa.int64())),
+        pa.field("point", pa_point),
+        pa.field("points", pa.list_(pa_point)),
+    ])
+    actual: Any = pa.schema(schema)
+    assert actual == expected
+    # pyarrow's list equality ignores the item's name
+    assert [actual.field(n).type.value_field for n in ("tags", "ids", "pa")] == [
+        pa.field("item", pa.string()),
+        pa.field("id", pa.int64(), nullable=False),
+        pa.field("item", pa.int64()),
+    ]
+
+    row = {
+        "tags": ["a", None],
+        "ids": [1, 2],
+        "pa": [None, 3],
+        "point": {"x": 1, "y": None},
+        "points": [{"x": 2, "y": "b"}, None],
+    }
+    doc = json.dumps({"data": [row]}).encode()
+    assert rows(j2a.decode(doc, "$.data", schema)) == [row]
+
+
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+@pytest.mark.parametrize("timezone", [None, "UTC", "America/New_York"])
+def test_timestamp_builder(unit: Any, timezone: Any) -> None:
+    pa = pytest.importorskip("pyarrow")
+    T = j2a.DataType
+    schema = j2a.Schema([j2a.Field("t", T.timestamp(unit, timezone))])
+    assert pa.schema(schema) == pa.schema([("t", pa.timestamp(unit, timezone))])
+
+
+def test_timestamp_builder_decodes() -> None:
+    T = j2a.DataType
+    schema = j2a.Schema([j2a.Field("t", T.timestamp("ms", timezone="UTC"))])
+    doc = b'[{"t": "2024-05-23T08:56:21.618Z"}]'
+    assert rows(j2a.decode(doc, "", schema)) == [
+        {"t": dt.datetime(2024, 5, 23, 8, 56, 21, 618000, tzinfo=dt.UTC)}
+    ]
+
+
+def test_timestamp_builder_bad_unit() -> None:
+    with pytest.raises(ValueError, match="unit must be"):
+        j2a.DataType.timestamp("min")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+
+
+def test_decimal_builder() -> None:
+    pa = pytest.importorskip("pyarrow")
+    T = j2a.DataType
+    schema = j2a.Schema([j2a.Field("d", T.decimal128(8, 2))])
+    assert pa.schema(schema) == pa.schema([("d", pa.decimal128(8, 2))])
+    for precision, scale in [(0, 0), (39, 0), (2, 3)]:
+        with pytest.raises(ValueError, match="precision"):
+            T.decimal128(precision, scale)

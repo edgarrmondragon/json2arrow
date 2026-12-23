@@ -46,6 +46,16 @@ exclude = [ "**/__pycache__/**", "**/*.pyc" ]
 features = [ "pyo3/extension-module" ]
 strip = true  # the release profile keeps debug info for profiling; wheels don't need it
 
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "src/**/*.rs" },
+  { file = "../Cargo.toml" },
+  { file = "../src/**/*.rs" },
+  { git = { commit = true } },
+]
+
 [tool.pyproject-fmt]
 table_format = "long"
 
