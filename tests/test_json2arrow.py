@@ -422,6 +422,18 @@ def test_out_of_range() -> None:
         consume(j2a.decode(b'{"data": [{"n": -1}]}', "$.data", schema))
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("1.5", 1), ("1e2", 100), ("-0.5", 0), ("4294967295.5", 4294967295)],
+)
+def test_fractions_are_truncated_in_integer_columns(value: str, expected: int) -> None:
+    # Known leniency: arrow-json falls back to parsing as f64 and casting. Pinned here so
+    # a change in behavior is noticed.
+    schema = j2a.Schema([j2a.Field("n", j2a.DataType.uint32())])
+    doc = f'{{"data": [{{"n": {value}}}]}}'.encode()
+    assert rows(j2a.decode(doc, "$.data", schema)) == [{"n": expected}]
+
+
 def test_chunk_iterator_error_is_passed_on() -> None:
     def chunks() -> Iterator[bytes]:
         yield b'{"data": ['
