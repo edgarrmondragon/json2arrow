@@ -11,12 +11,7 @@ schema = j2a.Schema([
     j2a.Field("date", j2a.DataType.date32()),
     j2a.Field("downloads", j2a.DataType.uint32()),
 ])
-reader = j2a.decode(
-    response.content,
-    "$.data[*]",
-    schema,
-    constants=[("system_package", "requests")],
-)
+reader = j2a.decode(response.content, "$.data[*]", schema)
 # or, while downloading: j2a.decode_chunks(response.iter_bytes(), ...)
 adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stream__
 ```
@@ -27,17 +22,19 @@ adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stre
    target array, matching the keys of the objects on the path and skipping their siblings.
 1. **Bracket matcher** (`rust/core/structural.rs`): finds the array's closing `]` 64 bytes at a
    time, using simdjson's stage-1 technique (NEON bitmasks, escape handling, prefix XOR for
-   string state). It runs at about 11 GB/s, so the second pass over the array costs about
-   3% of total time.
+   string state). It runs at about 11 GB/s on Apple Silicon, so this extra pass over the
+   array takes about 3% of json2arrow's decode time there.
 1. **arrow-json `Decoder`** with `with_flatten(true)` gets the array's bytes unchanged and
    decodes each element as a row into builders for the target schema. It parses ISO date
    strings into `date32` and checks ranges (`-1` into `uint32` is an error).
 1. Input can be pushed in chunks of any size. Output is a lazy `RecordBatchReader`, which
    holds at most one batch.
 
+See [docs/architecture.md](docs/architecture.md) for diagrams.
+
 ## Python
 
-`decode(data, path, schema, *, batch_size=8192, constants=None)` and
+`decode(data, path, schema, *, batch_size=8192)` and
 `decode_chunks(chunks, path, schema, ...)` (`rust/python/`, built with pyo3 and pyo3-arrow) need
 Python 3.11 or later. The wheel uses the stable ABI (`abi3`), so one wheel per platform
 covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
@@ -56,11 +53,6 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   `float64`, `string`, `date32`, `decimal128(precision, scale)`,
   `timestamp(unit, timezone=None)`, `list(item)` and `struct(fields)`. For any other type,
   pass a nanoarrow or pyarrow one to `Field`.
-- **Constants:** `constants=[(name, value), ...]` appends columns with the same value in
-  every row. A Python scalar gets an inferred, non-nullable type (`str`, `int` → `int64`,
-  `float` → `float64`, `bool`, `bytes`, `date` → `date32`, `datetime` → `timestamp[us]`,
-  UTC if aware). A one-row Arrow array of any type keeps its type and nullability, e.g.
-  `na.c_array([7], na.uint32())` or a pyarrow dictionary array.
 - **Output:** an object with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
   nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
   them, without the GIL. Document errors are raised by the consumer; an invalid path or
@@ -122,21 +114,40 @@ arrow-json and serde_json decode at about the same speed (~360 MB/s). The dictio
 takes about 8% of json2arrow's time. The serde methods use a schema fixed at compile time;
 json2arrow takes the schema and path at runtime.
 
+## Trade-offs
+
+1. **Brackets are counted, not matched by type.** The scanner keeps one nesting counter
+   instead of a stack, so its state stays the same size at any depth, and a 64-byte block
+   that can't contain the array's end only needs two popcounts. The cost is that it can't
+   tell `]` from `}`. Inside the target array, arrow-json still rejects mismatched brackets.
+   The values skipped before it aren't validated at all, so `{"x": [1}, "data": [...]}` and
+   `{"x": nope, "data": [...]}` both decode without an error.
+1. **Validation is partial.** Bytes after the array aren't checked, and between the array's
+   elements arrow-json skips commas without requiring them (`[{…} {…}]` and `[{…},,{…}]`
+   decode as two rows). Each element itself is fully parsed.
+1. **The array is read twice,** once to find its end and once to decode it. That lets
+   arrow-json do the decoding unmodified. Finding the end takes about 3% of json2arrow's
+   decode time on Apple Silicon; other platforms haven't been measured.
+1. **Fractions are truncated in integer columns.** arrow-json decodes `1.5` into any integer
+   type as `1`, without an error. The range check comes after truncation, so `-0.5` into
+   `uint32` is `0`, while `-1.5` is an error. Integers written with a decimal point or
+   exponent go through `f64`, so they can lose precision above 2^53. Use `float64` or
+   `decimal128` with a large enough scale if a field may have fractions.
+1. **A schema is required.** There's no inference. It's a bit annoying to supply the schema,
+   but it saves a lot of complexity for now.
+1. **`batch_size` counts rows.** It defaults to 8192, and arrow-json reserves memory for a
+   full batch up front. Measured in Python:
+   - speed is flat from 1Ki to 64Ki rows
+   - on the 1M-row response peak RSS is 1–2 MiB at 8Ki rows or fewer and 14 MiB at 64Ki
+   - 64Ki adds ~20 µs to a 25 KiB response
+1. **Only simple paths are supported:** they can't index into arrays, filter or descend
+   recursively. Keys are compared as raw bytes, so a key written with escapes in the document
+   (`"\u0064ata"`) won't match.
+
 ## Limitations
 
-- **Paths can't index into arrays,** filter or descend recursively. Keys are compared as
-  raw bytes, so a key written with escapes in the document (`"\u0064ata"`) won't match.
-- **A schema is required.** There's no inference.
 - **No dictionary output:** arrow-json can't decode to `dictionary<…>`, so dictionary
   columns need a cast afterwards.
-- **Validation is partial:** bytes after the array aren't checked, and between the array's
-  elements arrow-json skips commas without requiring them (`[{…} {…}]` and `[{…},,{…}]`
-  decode as two rows). Each element itself is fully parsed.
-- **`batch_size` counts rows** (default 8192), and arrow-json reserves memory for a full
-  batch up front. Measured in Python: speed is flat from 1Ki to 64Ki rows; on the 1M-row
-  response peak RSS is 1–2 MiB at 8Ki rows or fewer and 14 MiB at 64Ki, and 64Ki adds
-  ~20 µs to a 25 KiB response.
-- **Constant columns** (`constants=`) are implemented in the Python binding only.
 - **The SIMD classifier is NEON-only.** Other platforms use a portable loop that hasn't
   been benchmarked.
 
