@@ -9,6 +9,7 @@ converting (the response bytes are already loaded).
 """
 
 import datetime as dt
+import io
 import json
 import os
 import pathlib
@@ -20,6 +21,7 @@ import time
 import meteorjson
 import nanoarrow as na
 import pyarrow as pa
+import pyarrow.json as pj
 
 import json2arrow
 
@@ -88,6 +90,47 @@ def pyarrow_from_pylist(body: str | bytes):
     )
 
 
+# --- pyarrow.json: the document as a one-row table, then flattened ----------------------
+
+# read_json can't parse ISO strings into date32, so "date" is read as a string and cast.
+ENVELOPE_FIELDS = [
+    pa.field("category", pa.string()),
+    pa.field("date", pa.string()),
+    pa.field("downloads", pa.uint32()),
+]
+ENVELOPE_SCHEMA = pa.schema([pa.field("data", pa.list_(pa.struct(ENVELOPE_FIELDS)))])
+
+
+def pyarrow_envelope(body: bytes):
+    envelope = pj.read_json(
+        io.BytesIO(body),
+        # A row can't span blocks, and here the whole document is one row
+        read_options=pj.ReadOptions(block_size=len(body) + 1),
+        parse_options=pj.ParseOptions(
+            explicit_schema=ENVELOPE_SCHEMA,
+            newlines_in_values=True,
+            unexpected_field_behavior="ignore",
+        ),
+    )
+    rows = envelope["data"].combine_chunks().flatten()
+    table = pa.Table.from_struct_array(rows).cast(PA_SCHEMA)
+    return table.append_column(
+        pa.field("system_package", pa.string(), nullable=False),
+        pa.repeat(pa.scalar(PACKAGE, pa.string()), table.num_rows),
+    )
+
+
+def envelope_supported(body: bytes) -> bool:
+    """Whether this pyarrow can read the document (27.0.0 fails above about 1 MB)."""
+    try:
+        pyarrow_envelope(body)
+    except pa.ArrowInvalid as e:
+        if "CAPACITY" in str(e):
+            return False
+        raise
+    return True
+
+
 # --- json2arrow ---------------------------------------------------------------------------
 
 API_SCHEMA = na.struct(
@@ -123,6 +166,7 @@ def j2a_chunks(body):
     )
 
 
+ENVELOPE = "pyarrow read_json envelope"
 METHODS = {
     "json.loads + nanoarrow build_batch": lambda b: (
         build_batch(json.loads(b)["data"], PACKAGE).length
@@ -131,23 +175,27 @@ METHODS = {
         build_batch(meteorjson.loads(b)["data"], PACKAGE).length
     ),
     "json.loads + pyarrow from_pylist": lambda b: pyarrow_from_pylist(b).num_rows,
+    ENVELOPE: lambda b: pyarrow_envelope(b).num_rows,
     "json.loads only (for reference)": lambda b: len(json.loads(b)["data"]),
     "json2arrow.decode": lambda b: consume(j2a(b)),
     "json2arrow.decode_chunks (64 KiB)": lambda b: consume(j2a_chunks(b)),
 }
 
 
-def check(body):
+def check(body, skip=()):
     expected = pa.table(
         pa.RecordBatchReader.from_stream(
             na.ArrayStream(build_batch(json.loads(body)["data"], PACKAGE)),
         ),
     )
-    for name, got in [
+    results = [
         ("pyarrow", pa.table(pyarrow_from_pylist(body))),
         ("json2arrow", pa.table(j2a(body))),
         ("json2arrow chunks", pa.table(j2a_chunks(body))),
-    ]:
+    ]
+    if ENVELOPE not in skip:
+        results.append((ENVELOPE, pyarrow_envelope(body)))
+    for name, got in results:
         # Compare values; nullability flags differ between producers.
         got = got.cast(expected.schema)
         assert got.equals(expected), name
@@ -203,7 +251,8 @@ def main():
     ]
     for path in files:
         body = pathlib.Path(path).read_bytes()
-        check(body)
+        skip = set() if envelope_supported(body) else {ENVELOPE}
+        check(body, skip)
         rows = len(meteorjson.loads(body)["data"])
         large = len(body) > 10 * 2**20
         print(f"\n{os.path.basename(path)}: {rows} rows, {human(len(body))}")
@@ -212,6 +261,9 @@ def main():
         )
         baseline = None
         for name, fn in METHODS.items():
+            if name in skip:
+                print(f"  {name:<38}   fails: too big for pyarrow {pa.__version__}")
+                continue
             t = bench_time(fn, body, 3.0 if large else 1.0)
             baseline = baseline or t
             rss = human(peak_rss_child(path, name)) if large else ""
