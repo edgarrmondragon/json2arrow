@@ -416,10 +416,12 @@ def test_missing_or_repeated_commas_are_accepted() -> None:
         ]
 
 
-def test_out_of_range() -> None:
+@pytest.mark.parametrize("value", ["-1", "-1.5", "4294967296"])
+def test_out_of_range(value: str) -> None:
     schema = j2a.Schema([j2a.Field("n", j2a.DataType.uint32())])
-    with pytest.raises(Exception, match="-1"):
-        consume(j2a.decode(b'{"data": [{"n": -1}]}', "$.data", schema))
+    doc = f'{{"data": [{{"n": {value}}}]}}'.encode()
+    with pytest.raises(Exception, match=value):
+        consume(j2a.decode(doc, "$.data", schema))
 
 
 @pytest.mark.parametrize(
