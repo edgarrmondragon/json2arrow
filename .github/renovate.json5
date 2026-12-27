@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+
+  // https://docs.renovatebot.com/configuration-options/#extends
+  "extends": [
+    // https://github.com/edgarrmondragon/.github/blob/main/renovate/python.json5
+    "edgarrmondragon/.github//renovate/python.json5",
+  ],
+
+  // https://docs.renovatebot.com/configuration-options/#reviewers
+  "reviewers": ["edgarrmondragon"],
+
+  // https://docs.renovatebot.com/configuration-options/#packagerules
+  "packageRules": [
+    {
+      // pyo3-arrow exposes both arrow-rs and PyO3 types, so these have to be updated together.
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["arrow-*", "pyo3", "pyo3-arrow"],
+      "semanticCommitScope": "rust",
+      "groupName": "Arrow and PyO3 crates",
+    },
+  ],
+}
