@@ -3,6 +3,9 @@
 Decode the array at a path inside a JSON document straight into Arrow record batches, with
 no DOM, no `Vec<Row>` and no Python objects in between.
 
+Not related to the [`json2arrow` crate](https://crates.io/crates/json2arrow) from
+[arrow-tools](https://github.com/domoritz/arrow-tools), which converts JSON files to Arrow.
+
 ```python
 import json2arrow as j2a
 
