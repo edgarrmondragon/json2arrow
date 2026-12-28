@@ -17,7 +17,9 @@ use std::time::{Duration, Instant};
 use arrow_array::builder::{Date32Builder, StringDictionaryBuilder, UInt32Builder};
 use arrow_array::cast::AsArray;
 use arrow_array::types::Int8Type;
-use arrow_array::{Array, ArrayRef, DictionaryArray, Int8Array, RecordBatch, StringArray};
+use arrow_array::{
+    Array, ArrayAccessor, ArrayRef, DictionaryArray, Int8Array, RecordBatch, StringArray,
+};
 use arrow_schema::{ArrowError, DataType, Field, Schema, SchemaRef};
 use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -84,7 +86,7 @@ fn category_schema() -> SchemaRef {
 /// What json2arrow decodes: the API's columns, with types arrow-json can produce.
 fn api_schema() -> SchemaRef {
     Arc::new(Schema::new(vec![
-        Field::new("category", DataType::Utf8, true),
+        Field::new("category", dict(), true),
         Field::new("date", DataType::Date32, false),
         Field::new("downloads", DataType::UInt32, false),
     ]))
@@ -276,7 +278,8 @@ fn to_driver_batch(batch: &RecordBatch, pkg: &str) -> RecordBatch {
     .unwrap();
     let mut category = batch.column(0).clone();
     if category.null_count() > 0 {
-        let c = category.as_string::<i32>();
+        let c = category.as_dictionary::<Int8Type>();
+        let c = c.downcast_dict::<StringArray>().expect("utf8 dictionary");
         category = Arc::new(StringArray::from_iter_values(
             (0..n).map(|i| if c.is_valid(i) { c.value(i) } else { "null" }),
         ));
