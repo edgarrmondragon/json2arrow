@@ -27,14 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64, test: true }
-          # Cross-compiled in maturin's manylinux container, so not tested here. A native
-          # ubuntu-24.04-arm runner could test it (free for public repositories).
-          - { name: linux-aarch64, runner: ubuntu-latest, target: aarch64, test: false }
-          - { name: macos-arm64, runner: macos-latest, target: aarch64, test: true }
+          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64 }
+          - { name: linux-aarch64, runner: ubuntu-26.04-arm, target: aarch64 }
+          - { name: macos-arm64, runner: macos-latest, target: aarch64 }
           # The SIMD bracket matcher is NEON-only; x86_64 wheels run the portable loop
-          - { name: macos-x86_64, runner: macos-15-intel, target: x86_64, test: true }
-          - { name: windows-x86_64, runner: windows-latest, target: x64, test: true }
+          - { name: macos-x86_64, runner: macos-15-intel, target: x86_64 }
+          - { name: windows-x86_64, runner: windows-latest, target: x64 }
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -46,15 +44,15 @@ jobs:
           target: ${{ matrix.platform.target }}
           manylinux: auto
           args: --release --out dist
+          # Reuse compiled dependencies, except in tag builds, whose output gets published
+          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Install uv
-        if: matrix.platform.test
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false # no caches in jobs whose output gets published
 
       - name: Test the wheel on the oldest and newest supported Python
-        if: matrix.platform.test
         shell: bash
         env:
           TOX_ENV: 3.11,3.15
