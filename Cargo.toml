@@ -2,7 +2,7 @@
 members = [".", "rust/python"]
 
 [workspace.package]
-version = "0.0.1-alpha.3"  # shared by the Rust crate and the Python package: maturin makes it 0.0.1a3
+version = "0.0.1-alpha.4"
 
 [package]
 name = "json2arrow"
