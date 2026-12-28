@@ -160,6 +160,10 @@ def test_types() -> None:
     ]
 
 
+def test_field() -> None:
+    assert j2a.Field("a", j2a.DataType.int8()).name == "a"
+
+
 def json2arrow_dictionary_schema() -> ArrowSchemaExportable:
     T = j2a.DataType
     return j2a.Schema([j2a.Field("d", T.dictionary(T.uint8(), T.string()))])
@@ -203,7 +207,11 @@ def test_constants() -> None:
         constants=[("package", "requests"), ("source", "pypistats")],
     )
     stream = na.ArrayStream(reader)
-    assert [f.name for f in stream.schema.fields] == ["id", "name", "package", "source"]
+    assert [f.name for f in stream.schema.fields] == [
+        *SCHEMA.names,
+        "package",
+        "source",
+    ]
     assert [r["package"] for r in stream.read_all().to_pylist()] == ["requests"] * 2
 
 
@@ -328,7 +336,9 @@ def test_dictionary_constant() -> None:
     ids=["none", "list", "int-overflow", "two-rows", "no-rows"],
 )
 def test_bad_constant_values(
-    value: Any, error: type[Exception], match: str | None
+    value: Any,
+    error: type[Exception],
+    match: str | None,
 ) -> None:
     with pytest.raises(error, match=match):
         j2a.decode(DOC, "$.data", SCHEMA, constants=[("c", value)])
