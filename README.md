@@ -104,15 +104,16 @@ timestamps (`2024-05-23T08:56:21.618Z`) decoded to `timestamp[ms, UTC]`.
 
 | method | 170 KiB | 55 MiB | peak heap, 55 MiB |
 |---|---|---|---|
-| serde → `Vec<ApiRow>` → builders (adbc-driver-pypistats) | 450 µs | 159 ms | 78 MiB |
-| serde `DeserializeSeed` straight into builders | 470 µs | 160 ms | 10 MiB |
-| arrow-json "envelope" (`{data: list<struct>}`, one row) | 507 µs | 189 ms | 246 MiB |
-| json2arrow + dictionary cast | 512 µs | 170 ms | 32 MiB |
-| json2arrow streaming, batches dropped after use | 530 µs | 171 ms | 16 MiB |
+| serde → `Vec<ApiRow>` → builders (adbc-driver-pypistats) | 416 µs | 148 ms | 78 MiB |
+| serde `DeserializeSeed` straight into builders | 444 µs | 149 ms | 10 MiB |
+| arrow-json "envelope" (`{data: list<struct>}`, one row) | 447 µs | 174 ms | 241 MiB |
+| json2arrow | 497 µs | 167 ms | 24 MiB |
+| json2arrow streaming, batches dropped after use | 466 µs | 154 ms | 16 MiB |
 
-arrow-json and serde_json decode at about the same speed (~360 MB/s). The dictionary cast
-takes about 8% of json2arrow's time. The serde methods use a schema fixed at compile time;
-json2arrow takes the schema and path at runtime.
+arrow-json and serde_json decode at about the same speed (~380 MB/s), and arrow-json
+produces the dictionary column itself. On the 55 MiB response, joining the batches and
+adding the package column take a small share of json2arrow's time. The serde methods use a schema
+fixed at compile time; json2arrow takes the schema and path at runtime.
 
 ## Trade-offs
 
@@ -146,8 +147,9 @@ json2arrow takes the schema and path at runtime.
 
 ## Limitations
 
-- **No dictionary output:** arrow-json can't decode to `dictionary<…>`, so dictionary
-  columns need a cast afterwards.
+- **Dictionary keys must be integers wide enough for the data:** decoding fails if a
+  batch has more distinct values than the key type can index (128 for `int8`). Each batch
+  gets its own dictionary.
 - **The SIMD classifier is NEON-only.** Other platforms use a portable loop that hasn't
   been benchmarked.
 

@@ -268,7 +268,8 @@ fn serde_seed(json: &[u8], pkg: &str) -> RecordBatch {
 // ---------------------------------------------------------------------------------------
 
 /// Turn a decoded `api_schema` batch into the driver's batch: prepend the package as a
-/// one-value dictionary, fill null categories with "null", dictionary-encode category.
+/// one-value dictionary and fill null categories with "null". Category is already
+/// dictionary-encoded; it's only re-encoded if nulls were filled.
 fn to_driver_batch(batch: &RecordBatch, pkg: &str) -> RecordBatch {
     let n = batch.num_rows();
     let package = DictionaryArray::<Int8Type>::try_new(
@@ -441,7 +442,7 @@ fn main() {
         report("json2arrow streaming (64 KiB in)", &mut || {
             json2arrow_stream(&json, pkg)
         });
-        report("  json2arrow decode only (utf8)", &mut || {
+        report("  json2arrow decode only", &mut || {
             json2arrow_decode_only(&json)
                 .iter()
                 .map(|b| b.num_rows())

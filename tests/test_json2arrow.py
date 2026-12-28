@@ -10,10 +10,10 @@ import nanoarrow as na
 import pytest
 
 import json2arrow as j2a
-from json2arrow import ArrowStreamExportable
+from json2arrow import ArrowSchemaExportable, ArrowStreamExportable
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 DATA = pathlib.Path(__file__).parents[1] / "data"
 SCHEMA = j2a.Schema([
@@ -158,6 +158,41 @@ def test_types() -> None:
             "owner": {"login": "me"},
         }
     ]
+
+
+def json2arrow_dictionary_schema() -> ArrowSchemaExportable:
+    T = j2a.DataType
+    return j2a.Schema([j2a.Field("d", T.dictionary(T.uint8(), T.string()))])
+
+
+def pyarrow_dictionary_schema() -> ArrowSchemaExportable:
+    pa = pytest.importorskip("pyarrow")
+    schema: ArrowSchemaExportable = pa.schema([
+        ("d", pa.dictionary(pa.uint8(), pa.string()))
+    ])
+    return schema
+
+
+@pytest.mark.parametrize(
+    "make_schema",
+    [
+        pytest.param(json2arrow_dictionary_schema, id="json2arrow"),
+        pytest.param(pyarrow_dictionary_schema, id="pyarrow"),
+    ],
+)
+def test_dictionary_type(make_schema: Callable[[], ArrowSchemaExportable]) -> None:
+    schema = make_schema()
+    doc = {
+        "data": [
+            {"d": "a"},
+            {"d": "b"},
+            {"d": "a"},
+            {"d": "a"},
+            {"d": "c"},
+            {"d": "b"},
+        ]
+    }
+    assert rows(j2a.decode(json.dumps(doc).encode(), "$.data", schema)) == doc["data"]
 
 
 def test_constants() -> None:
