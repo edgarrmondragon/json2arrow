@@ -112,6 +112,9 @@ class DataType:
     @staticmethod
     def struct(fields: Sequence[ArrowSchemaExportable]) -> DataType:
         """A struct of `fields`, given as for `Schema`."""
+    @staticmethod
+    def dictionary(key_type: DataType, value_type: DataType) -> DataType:
+        """Dictionary-encoded `value_type`, with integer `key_type` indices."""
     def __arrow_c_schema__(self) -> object: ...
 
 @final

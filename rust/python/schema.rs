@@ -150,6 +150,15 @@ impl DataTypeBuilder {
         ))
     }
 
+    /// Dictionary-encoded `value_type`, with integer `key_type` indices.
+    #[staticmethod]
+    fn dictionary(key_type: PyDataType, value_type: PyDataType) -> Self {
+        Self(DataType::Dictionary(
+            Box::new(key_type.into()),
+            Box::new(value_type.into()),
+        ))
+    }
+
     fn __arrow_c_schema__<'py>(&self, py: Python<'py>) -> PyArrowResult<Bound<'py, PyCapsule>> {
         to_schema_pycapsule(py, &self.0)
     }

@@ -3,6 +3,7 @@ preview = true
 [lint]
 extend-select = [
     "B",  # flake8-bugbear
+    "TC", # flake8-type-checking
 ]
 
 [lint.per-file-ignores]
