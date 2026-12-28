@@ -176,6 +176,11 @@ impl FieldBuilder {
         Self(Arc::new(Field::new(name, r#type.into_inner(), nullable)))
     }
 
+    #[getter]
+    fn name(&self) -> String {
+        self.0.name().clone()
+    }
+
     fn __arrow_c_schema__<'py>(&self, py: Python<'py>) -> PyArrowResult<Bound<'py, PyCapsule>> {
         to_schema_pycapsule(py, self.0.as_ref())
     }

@@ -127,6 +127,9 @@ class Field:
         type: ArrowSchemaExportable,
         nullable: bool = True,
     ) -> Self: ...
+    @property
+    def name(self) -> str:
+        """The name of the field."""
     def __arrow_c_schema__(self) -> object: ...
 
 @final
