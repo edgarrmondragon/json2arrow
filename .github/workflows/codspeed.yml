@@ -1,0 +1,43 @@
+# Run benches/codspeed.rs under CodSpeed's CPU simulation and report changes on pull requests.
+name: CodSpeed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # lets CodSpeed backfill results
+
+env:
+  FORCE_COLOR: 1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmarks:
+    name: Benchmarks
+    # x86_64, so `scan` measures the portable bracket matcher, not the NEON one
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # authenticates to CodSpeed
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cargo-codspeed
+        run: cargo install --locked cargo-codspeed
+
+      - name: Build the benchmarks
+        run: cargo codspeed build --locked --bench codspeed
+
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@v5.8.3
+        with:
+          mode: simulation
+          run: cargo codspeed run --bench codspeed

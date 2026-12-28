@@ -156,6 +156,7 @@ json2arrow takes the schema and path at runtime.
 ```sh
 cargo test                                   # Rust unit tests
 cargo bench --bench pypistats                # Rust benchmark
+cargo bench --bench codspeed                 # Rust benchmarks tracked by CodSpeed in CI
 uv venv .venv && uv pip install --python .venv/bin/python . nanoarrow pyarrow pytest mypy meteorjson
 .venv/bin/pytest && .venv/bin/mypy           # Python tests, strict typing
 .venv/bin/python -m mypy.stubtest json2arrow # stubs vs. the compiled module
