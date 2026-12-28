@@ -476,15 +476,19 @@ pub fn read_chunks<R: Read>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow_array::Array;
     use arrow_array::cast::AsArray;
-    use arrow_array::types::{Date32Type, UInt32Type};
+    use arrow_array::types::{Date32Type, Int8Type, UInt32Type};
+    use arrow_array::{Array, ArrayAccessor, StringArray};
     use arrow_schema::{DataType, Field, Schema};
     use std::sync::Arc;
 
     fn schema() -> SchemaRef {
         Arc::new(Schema::new(vec![
-            Field::new("category", DataType::Utf8, true),
+            Field::new(
+                "category",
+                DataType::Dictionary(Box::new(DataType::Int8), Box::new(DataType::Utf8)),
+                true,
+            ),
             Field::new("date", DataType::Date32, false),
             Field::new("downloads", DataType::UInt32, false),
         ]))
@@ -502,12 +506,13 @@ mod tests {
     fn rows(batches: &[RecordBatch]) -> Vec<(Option<String>, i32, u32)> {
         let mut out = Vec::new();
         for b in batches {
-            let c = b.column(0).as_string::<i32>();
+            let c = b.column(0).as_dictionary::<Int8Type>();
+            let c = c.downcast_dict::<StringArray>().expect("utf8 dictionary");
             let d = b.column(1).as_primitive::<Date32Type>();
             let n = b.column(2).as_primitive::<UInt32Type>();
             for i in 0..b.num_rows() {
                 out.push((
-                    c.is_valid(i).then(|| c.value(i).to_string()),
+                    c.is_valid(i).then(|| c.value(i).into()),
                     d.value(i),
                     n.value(i),
                 ));

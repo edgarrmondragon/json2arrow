@@ -31,6 +31,15 @@ serde_json = "1"
 [profile.release]
 debug = 1
 
+[patch.crates-io]
+arrow-array = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-bit-utils = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-buffer = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-cast = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-data = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-json = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-schema = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-select = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
 
 [[bench]]
 name = "pypistats"
