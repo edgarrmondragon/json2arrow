@@ -184,3 +184,44 @@ def test_wrong_type_is_reported() -> None:
     with pytest.raises(Exception, match=r"completed.*false"):
         for _ in na.c_array_stream(j2a.decode(body, "$.todos", schema)):
             pass
+
+
+@pytest.mark.parametrize("resource", RESOURCES)
+def test_polars_from_arrow(resource: str) -> None:
+    pl = pytest.importorskip("polars")
+
+    body, items = load(resource)
+    kind: Kind | None = None
+    for item in items:
+        kind = merge(kind, kind_of(item))
+    assert kind is not None
+
+    reader = j2a.decode(
+        body,
+        f"$.{resource}[*]",
+        arrow_type(kind),
+        batch_size=100,
+    )
+    df = pl.from_arrow(reader)
+    assert df.count() == len(items)
+
+
+@pytest.mark.parametrize("resource", RESOURCES)
+def test_polars_dataframe(resource: str) -> None:
+    pl = pytest.importorskip("polars")
+
+    body, items = load(resource)
+    kind: Kind | None = None
+    for item in items:
+        kind = merge(kind, kind_of(item))
+    assert kind is not None
+
+    reader = j2a.decode(
+        body,
+        f"$.{resource}[*]",
+        arrow_type(kind),
+        batch_size=100,
+    )
+    df = pl.DataFrame(reader)
+    assert df.height == len(items)
+    assert set(df.columns) == {key for item in items for key in item}

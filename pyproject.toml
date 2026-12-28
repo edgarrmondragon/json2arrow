@@ -28,6 +28,7 @@ dev = [
 ]
 test = [
   "nanoarrow>=0.9",
+  "polars>=2.2",
   "pyarrow>=26",
   "pytest>=9.2",
 ]
