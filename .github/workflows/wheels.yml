@@ -57,7 +57,7 @@ jobs:
         if: matrix.platform.test
         shell: bash
         env:
-          TOX_ENV: 3.11,3.14
+          TOX_ENV: 3.11,3.15
         run: |
           uvx --with tox-uv tox run --installpkg dist/*.whl
 
