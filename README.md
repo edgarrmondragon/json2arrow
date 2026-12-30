@@ -7,16 +7,25 @@ Not related to the [`json2arrow` crate](https://crates.io/crates/json2arrow) fro
 [arrow-tools](https://github.com/domoritz/arrow-tools), which converts JSON files to Arrow.
 
 ```python
+import httpx2
 import json2arrow as j2a
 
 schema = j2a.schema([
-    j2a.field("category", j2a.string()),
-    j2a.field("date", j2a.date32()),
-    j2a.field("downloads", j2a.uint32()),
+    j2a.field("id", j2a.uint32()),
+    j2a.field("title", j2a.string()),
+    j2a.field("price", j2a.float64()),
+    j2a.field("tags", j2a.list_(j2a.string())),
+    j2a.field(
+        "meta",
+        j2a.struct([
+            j2a.field("createdAt", j2a.timestamp("ms", "UTC")),
+        ]),
+    ),
 ])
-reader = j2a.decode(response.content, "$.data[*]", schema)
+response = httpx2.get("https://dummyjson.com/products?limit=0")
+reader = j2a.decode(response.content, "$.products[*]", schema)
 # or, while downloading: j2a.decode_chunks(response.iter_bytes(), ...)
-adbc_cursor.adbc_ingest("overall", reader)  # anything that takes __arrow_c_stream__
+adbc_cursor.adbc_ingest("products", reader)  # anything that takes __arrow_c_stream__
 ```
 
 ## How it works
