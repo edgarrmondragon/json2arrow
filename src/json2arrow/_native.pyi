@@ -7,9 +7,16 @@ if sys.version_info >= (3, 12):
 else:
     from typing_extensions import Buffer
 
-from ._typing import ArrowSchemaExportable, ArrowStreamExportable, ConstantValue
+from ._typing import ArrowSchemaExportable, ConstantValue
 
-__all__ = ["DataType", "Field", "Schema", "decode", "decode_chunks"]
+__all__ = [
+    "DataType",
+    "Field",
+    "RecordBatchReader",
+    "Schema",
+    "decode",
+    "decode_chunks",
+]
 
 def decode(
     data: Buffer,
@@ -18,7 +25,7 @@ def decode(
     *,
     batch_size: int = 8192,
     constants: Sequence[tuple[str, ConstantValue]] | None = None,
-) -> ArrowStreamExportable:
+) -> RecordBatchReader:
     """Decode the array at `path` in `data` (a whole JSON document) into record batches.
 
     `data` is `bytes` or any buffer of bytes. `bytes` and read-only C-contiguous buffers
@@ -52,13 +59,23 @@ def decode_chunks(
     *,
     batch_size: int = 8192,
     constants: Sequence[tuple[str, ConstantValue]] | None = None,
-) -> ArrowStreamExportable:
+) -> RecordBatchReader:
     """Like `decode`, but from consecutive pieces of the document, such as
     `httpx.Response.iter_bytes()`, so it's decoded while it downloads and never held in
     memory as a whole. Chunks are buffers, handled like `data` in `decode`, and may split
     the document anywhere. An exception raised by
     `chunks` is passed on to the consumer.
     """
+
+@final
+class RecordBatchReader:
+    """A stream of record batches, decoded as they're read. It can be consumed once."""
+
+    def __arrow_c_schema__(self) -> object: ...
+    def __arrow_c_stream__(self, requested_schema: object | None = None) -> object:
+        """Export the stream. `requested_schema` is ignored, as the PyCapsule interface allows:
+        batches always have the schema given to `decode`.
+        """
 
 @final
 class DataType:

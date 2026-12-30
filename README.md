@@ -56,12 +56,11 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   `float64`, `string`, `date32`, `decimal128(precision, scale)`,
   `timestamp(unit, timezone=None)`, `list_(item)` and `struct(fields)`. For any other type,
   pass a nanoarrow or pyarrow one to `field`.
-- **Output:** an object with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
+- **Output:** a `json2arrow.RecordBatchReader`, with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
   nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
   them, without the GIL. Document errors are raised by the consumer; an invalid path or
-  schema raises `ValueError` from the call. The object is pyo3-arrow's
-  `arro3.core.RecordBatchReader`; its other methods (`read_all`, `schema`, ...) need
-  `arro3-core` installed.
+  schema raises `ValueError` from the call. It can be consumed once, and doesn't cast: a
+  schema requested by the consumer is ignored.
 - **Types:** hand-written stubs (`src/json2arrow/_native.pyi`, `py.typed`), checked against
   the compiled module by mypy's `stubtest`.
 

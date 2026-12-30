@@ -507,6 +507,28 @@ def test_stream_is_single_use() -> None:
     consume(reader)
     with pytest.raises(Exception, match=r"(?i)closed"):
         consume(reader)
+    with pytest.raises(OSError, match="closed"):
+        reader.__arrow_c_schema__()
+
+
+def test_reader_class() -> None:
+    reader = j2a.decode(DOC, "$.data", SCHEMA)
+    assert type(reader) is j2a.RecordBatchReader
+    assert type(j2a.decode_chunks([DOC], "$.data", SCHEMA)) is j2a.RecordBatchReader
+    # Reading the schema doesn't consume the stream
+    assert [f.name for f in na.c_schema(reader).children] == ["id", "name"]
+    assert rows(reader) == DOC_ROWS
+
+
+def test_requested_schema_is_ignored() -> None:
+    pa = pytest.importorskip("pyarrow")
+    requested = pa.schema([("id", pa.int32()), ("name", pa.large_string())])
+    capsule = j2a.decode(DOC, "$.data", SCHEMA).__arrow_c_stream__(
+        requested.__arrow_c_schema__()
+    )
+    reader = pa.RecordBatchReader._import_from_c_capsule(capsule)
+    assert reader.schema == pa.schema(SCHEMA)
+    assert reader.read_all().to_pylist() == DOC_ROWS
 
 
 def test_pyarrow() -> None:
