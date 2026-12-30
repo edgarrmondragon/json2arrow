@@ -9,10 +9,10 @@ Not related to the [`json2arrow` crate](https://crates.io/crates/json2arrow) fro
 ```python
 import json2arrow as j2a
 
-schema = j2a.Schema([
-    j2a.Field("category", j2a.DataType.string()),
-    j2a.Field("date", j2a.DataType.date32()),
-    j2a.Field("downloads", j2a.DataType.uint32()),
+schema = j2a.schema([
+    j2a.field("category", j2a.string()),
+    j2a.field("date", j2a.date32()),
+    j2a.field("downloads", j2a.uint32()),
 ])
 reader = j2a.decode(response.content, "$.data[*]", schema)
 # or, while downloading: j2a.decode_chunks(response.iter_bytes(), ...)
@@ -51,11 +51,11 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   `[*]`: `$.data[*]`, `$[*]`), which a Singer SDK `records_jsonpath` usually is. Either
   form only steps through object keys.
 - **Schema:** a `json2arrow.Schema`, or any object with `__arrow_c_schema__`, such as a
-  nanoarrow struct type or a pyarrow schema. `Schema([Field(name, type, nullable=True), ...])`
+  nanoarrow struct type or a pyarrow schema. `schema([field(name, type, nullable=True), ...])`
   takes types from `DataType`: `bool`, `int8` to `int64`, `uint8` to `uint64`, `float16` to
   `float64`, `string`, `date32`, `decimal128(precision, scale)`,
-  `timestamp(unit, timezone=None)`, `list(item)` and `struct(fields)`. For any other type,
-  pass a nanoarrow or pyarrow one to `Field`.
+  `timestamp(unit, timezone=None)`, `list_(item)` and `struct(fields)`. For any other type,
+  pass a nanoarrow or pyarrow one to `field`.
 - **Output:** an object with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
   nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
   them, without the GIL. Document errors are raised by the consumer; an invalid path or
