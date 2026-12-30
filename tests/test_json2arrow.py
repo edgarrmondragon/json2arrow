@@ -16,9 +16,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
 DATA = pathlib.Path(__file__).parents[1] / "data"
-SCHEMA = j2a.Schema([
-    j2a.Field("id", j2a.DataType.int64()),
-    j2a.Field("name", j2a.DataType.string()),
+SCHEMA = j2a.schema([
+    j2a.field("id", j2a.int64()),
+    j2a.field("name", j2a.string()),
 ])
 
 DOC = b"""{
@@ -133,15 +133,15 @@ def test_paths(doc: bytes, path: str) -> None:
 
 
 def test_types() -> None:
-    schema = j2a.Schema([
-        j2a.Field("date", j2a.DataType.date32()),
-        j2a.Field("count", j2a.DataType.uint32()),
-        j2a.Field("ratio", j2a.DataType.float64()),
-        j2a.Field("ok", j2a.DataType.bool()),
-        j2a.Field("tags", j2a.DataType.list(j2a.DataType.string())),
-        j2a.Field(
+    schema = j2a.schema([
+        j2a.field("date", j2a.date32()),
+        j2a.field("count", j2a.uint32()),
+        j2a.field("ratio", j2a.float64()),
+        j2a.field("ok", j2a.bool_()),
+        j2a.field("tags", j2a.list_(j2a.string())),
+        j2a.field(
             "owner",
-            j2a.DataType.struct([j2a.Field("login", j2a.DataType.string())]),
+            j2a.struct([j2a.field("login", j2a.string())]),
         ),
     ])
     doc = (
@@ -161,12 +161,11 @@ def test_types() -> None:
 
 
 def test_field() -> None:
-    assert j2a.Field("a", j2a.DataType.int8()).name == "a"
+    assert j2a.field("a", j2a.int8()).name == "a"
 
 
 def json2arrow_dictionary_schema() -> ArrowSchemaExportable:
-    T = j2a.DataType
-    return j2a.Schema([j2a.Field("d", T.dictionary(T.uint8(), T.string()))])
+    return j2a.schema([j2a.field("d", j2a.dictionary(j2a.uint8(), j2a.string()))])
 
 
 def pyarrow_dictionary_schema() -> ArrowSchemaExportable:
@@ -401,10 +400,10 @@ def test_chunks_are_pulled_lazily() -> None:
 
 def test_real_response() -> None:
     body = (DATA / "requests-system.json").read_bytes()
-    schema = j2a.Schema([
-        j2a.Field("category", j2a.DataType.string()),
-        j2a.Field("date", j2a.DataType.date32()),
-        j2a.Field("downloads", j2a.DataType.uint32()),
+    schema = j2a.schema([
+        j2a.field("category", j2a.string()),
+        j2a.field("date", j2a.date32()),
+        j2a.field("downloads", j2a.uint32()),
     ])
     got = rows(j2a.decode(body, "$.data[*]", schema))
     expected = [
@@ -463,7 +462,7 @@ def test_missing_or_repeated_commas_are_accepted() -> None:
 
 @pytest.mark.parametrize("value", ["-1", "-1.5", "4294967296"])
 def test_out_of_range(value: str) -> None:
-    schema = j2a.Schema([j2a.Field("n", j2a.DataType.uint32())])
+    schema = j2a.schema([j2a.field("n", j2a.uint32())])
     doc = f'{{"data": [{{"n": {value}}}]}}'.encode()
     with pytest.raises(Exception, match=value):
         consume(j2a.decode(doc, "$.data", schema))
@@ -476,7 +475,7 @@ def test_out_of_range(value: str) -> None:
 def test_fractions_are_truncated_in_integer_columns(value: str, expected: int) -> None:
     # Known leniency: arrow-json falls back to parsing as f64 and casting. Pinned here so
     # a change in behavior is noticed.
-    schema = j2a.Schema([j2a.Field("n", j2a.DataType.uint32())])
+    schema = j2a.schema([j2a.field("n", j2a.uint32())])
     doc = f'{{"data": [{{"n": {value}}}]}}'.encode()
     assert rows(j2a.decode(doc, "$.data", schema)) == [{"n": expected}]
 
@@ -519,17 +518,16 @@ def test_pyarrow() -> None:
 
 def test_schema_builders() -> None:
     pa = pytest.importorskip("pyarrow")
-    T, F = j2a.DataType, j2a.Field
-    schema = j2a.Schema([
-        F("a", T.bool()),
-        F("b", T.int64(), nullable=False),
-        F("c", T.uint32()),
-        F("d", T.float16()),
-        F("e", T.float64()),
-        F("f", T.string()),
-        F("g", T.date32()),
-        F("h", pa.list_(pa.int8())),
-        F("i", T.from_arrow(pa.timestamp("us", "UTC"))),
+    schema = j2a.schema([
+        j2a.field("a", j2a.bool_()),
+        j2a.field("b", j2a.int64(), nullable=False),
+        j2a.field("c", j2a.uint32()),
+        j2a.field("d", j2a.float16()),
+        j2a.field("e", j2a.float64()),
+        j2a.field("f", j2a.string()),
+        j2a.field("g", j2a.date32()),
+        j2a.field("h", j2a.list_(pa.int8())),
+        j2a.field("i", j2a.timestamp("us", "UTC")),
     ])
     expected = pa.schema([
         pa.field("a", pa.bool_()),
@@ -546,19 +544,21 @@ def test_schema_builders() -> None:
     assert pa.schema(schema) == expected
     assert pa.schema(j2a.Schema.from_arrow(expected)) == expected
     with pytest.raises(ValueError, match="__arrow_c_schema__"):
-        F("a", "int64")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]pa.field("c", pa.float64()),
+        j2a.field("a", "int64")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]pa.field("c", pa.float64()),
 
 
 def test_nested_schema_builders() -> None:
     pa = pytest.importorskip("pyarrow")
-    T, F = j2a.DataType, j2a.Field
-    point = T.struct([F("x", T.int64(), nullable=False), F("y", T.string())])
-    schema = j2a.Schema([
-        F("tags", T.list(T.string())),
-        F("ids", T.list(F("id", T.int64(), nullable=False))),
-        F("pa", T.list(pa.int64())),
-        F("point", point),
-        F("points", T.list(point)),
+    point = j2a.struct([
+        j2a.field("x", j2a.int64(), nullable=False),
+        j2a.field("y", j2a.string()),
+    ])
+    schema = j2a.schema([
+        j2a.field("tags", j2a.list_(j2a.string())),
+        j2a.field("ids", j2a.list_(j2a.field("id", j2a.int64(), nullable=False))),
+        j2a.field("pa", j2a.list_(pa.int64())),
+        j2a.field("point", point),
+        j2a.field("points", j2a.list_(point)),
     ])
     pa_point = pa.struct([
         pa.field("x", pa.int64(), nullable=False),
@@ -595,14 +595,12 @@ def test_nested_schema_builders() -> None:
 @pytest.mark.parametrize("timezone", [None, "UTC", "America/New_York"])
 def test_timestamp_builder(unit: Any, timezone: Any) -> None:
     pa = pytest.importorskip("pyarrow")
-    T = j2a.DataType
-    schema = j2a.Schema([j2a.Field("t", T.timestamp(unit, timezone))])
+    schema = j2a.schema([j2a.field("t", j2a.timestamp(unit, timezone))])
     assert pa.schema(schema) == pa.schema([("t", pa.timestamp(unit, timezone))])
 
 
 def test_timestamp_builder_decodes() -> None:
-    T = j2a.DataType
-    schema = j2a.Schema([j2a.Field("t", T.timestamp("ms", timezone="UTC"))])
+    schema = j2a.schema([j2a.field("t", j2a.timestamp("ms", timezone="UTC"))])
     doc = b'[{"t": "2024-05-23T08:56:21.618Z"}]'
     assert rows(j2a.decode(doc, "", schema)) == [
         {"t": dt.datetime(2024, 5, 23, 8, 56, 21, 618000, tzinfo=dt.UTC)}
@@ -611,14 +609,13 @@ def test_timestamp_builder_decodes() -> None:
 
 def test_timestamp_builder_bad_unit() -> None:
     with pytest.raises(ValueError, match="unit must be"):
-        j2a.DataType.timestamp("min")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        j2a.timestamp("min")  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 def test_decimal_builder() -> None:
     pa = pytest.importorskip("pyarrow")
-    T = j2a.DataType
-    schema = j2a.Schema([j2a.Field("d", T.decimal128(8, 2))])
+    schema = j2a.schema([j2a.field("d", j2a.decimal128(8, 2))])
     assert pa.schema(schema) == pa.schema([("d", pa.decimal128(8, 2))])
     for precision, scale in [(0, 0), (39, 0), (2, 3)]:
         with pytest.raises(ValueError, match="precision"):
-            T.decimal128(precision, scale)
+            j2a.decimal128(precision, scale)

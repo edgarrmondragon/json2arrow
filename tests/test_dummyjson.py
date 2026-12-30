@@ -128,30 +128,30 @@ def test_timestamps_and_selected_fields() -> None:
     """Only some fields, ISO timestamps parsed to Arrow timestamps, nested selection."""
     body, items = load("products")
     utc = dt.UTC
-    schema = j2a.Schema([
-        j2a.Field(
+    schema = j2a.schema([
+        j2a.field(
             "sku",
-            j2a.DataType.string(),
+            j2a.string(),
         ),
-        j2a.Field(
+        j2a.field(
             "dimensions",
-            j2a.DataType.struct([j2a.Field("width", j2a.DataType.float64())]),
+            j2a.struct([j2a.field("width", j2a.float64())]),
         ),
-        j2a.Field(
+        j2a.field(
             "reviews",
-            j2a.DataType.list(
-                j2a.DataType.struct([
-                    j2a.Field("rating", j2a.DataType.int8()),
-                    j2a.Field("date", j2a.DataType.timestamp("ms", timezone="UTC")),
+            j2a.list_(
+                j2a.struct([
+                    j2a.field("rating", j2a.int8()),
+                    j2a.field("date", j2a.timestamp("ms", timezone="UTC")),
                 ])
             ),
         ),
-        j2a.Field(
+        j2a.field(
             "meta",
-            j2a.DataType.struct([
-                j2a.Field(
+            j2a.struct([
+                j2a.field(
                     "createdAt",
-                    j2a.DataType.timestamp("ms", timezone="UTC"),
+                    j2a.timestamp("ms", timezone="UTC"),
                 )
             ]),
         ),

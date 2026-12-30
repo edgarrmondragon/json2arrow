@@ -19,7 +19,8 @@ class ArrowArrayExportable(Protocol):
     """An array: a nanoarrow/pyarrow array, or anything else with `__arrow_c_array__`."""
 
     def __arrow_c_array__(
-        self, requested_schema: object | None = None
+        self,
+        requested_schema: object | None = None,
     ) -> tuple[object, object]: ...
 
 
