@@ -1,6 +1,7 @@
 //! Python bindings: decode JSON bytes (or a stream of chunks) into an Arrow C stream.
 
 mod schema;
+mod stream;
 
 use std::sync::Arc;
 
@@ -17,7 +18,9 @@ use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::{PyBool, PyBytes, PyFloat, PyInt, PyIterator, PyString};
-use pyo3_arrow::{PyArray, PyRecordBatchReader, PySchema};
+use pyo3_arrow::{PyArray, PySchema};
+
+use stream::Reader;
 
 /// Columns with the same value in every row, appended after the decoded ones. (For values
 /// that live outside the array, such as the package a response is about.) Each value is a
@@ -178,7 +181,7 @@ fn reader<I, B>(
     schema: PySchema,
     batch_size: usize,
     constants: Constants,
-) -> PyResult<PyRecordBatchReader>
+) -> PyResult<Reader>
 where
     I: Iterator<Item = Result<B, ArrowError>> + Send + 'static,
     B: AsRef<[u8]> + 'static,
@@ -191,7 +194,7 @@ where
         inner: ChunkReader::new(chunks, decoder),
         constants,
     };
-    Ok(PyRecordBatchReader::new(Box::new(reader)))
+    Ok(Reader::new(Box::new(reader)))
 }
 
 /// Decode the array at `path` in `data` (a whole JSON document) into record batches.
@@ -226,7 +229,7 @@ fn decode(
     schema: PySchema,
     batch_size: usize,
     constants: Option<Vec<(String, Bound<PyAny>)>>,
-) -> PyResult<PyRecordBatchReader> {
+) -> PyResult<Reader> {
     let constants = Constants::extract(constants)?;
     // Hand the decoder 1 MiB at a time, so batches come out as they're decoded.
     const STEP: usize = 1 << 20;
@@ -306,7 +309,7 @@ fn decode_chunks(
     schema: PySchema,
     batch_size: usize,
     constants: Option<Vec<(String, Bound<PyAny>)>>,
-) -> PyResult<PyRecordBatchReader> {
+) -> PyResult<Reader> {
     let constants = Constants::extract(constants)?;
     let iter: Py<PyIterator> = chunks.try_iter()?.unbind();
     let chunks = std::iter::from_fn(move || {
@@ -329,4 +332,7 @@ mod _native {
 
     #[pymodule_export]
     use super::schema::{DataTypeBuilder, FieldBuilder, SchemaBuilder};
+
+    #[pymodule_export]
+    use super::stream::Reader;
 }

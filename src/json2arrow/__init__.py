@@ -1,6 +1,6 @@
 """Decode the array at a path inside a JSON document straight into Arrow."""
 
-from ._native import DataType, Field, Schema, decode, decode_chunks
+from ._native import DataType, Field, RecordBatchReader, Schema, decode, decode_chunks
 from ._types import (
     bool_,
     date32,
@@ -38,6 +38,7 @@ __all__ = [
     "ConstantValue",
     "DataType",
     "Field",
+    "RecordBatchReader",
     "Schema",
     "bool_",
     "date32",
