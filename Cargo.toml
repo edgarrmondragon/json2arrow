@@ -41,14 +41,14 @@ opt-level = "s"
 opt-level = "s"
 
 [patch.crates-io]
-arrow-array = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-bit-utils = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-buffer = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-cast = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-data = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-json = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-schema = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
-arrow-select = { git = "https://github.com/apache/arrow-rs.git", rev = "aa1980e4f29f03b730d1448a38985508e10cfe28" }
+arrow-array = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-bit-utils = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-buffer = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-cast = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-data = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-json = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-schema = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
+arrow-select = { git = "https://github.com/apache/arrow-rs.git", rev = "24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6" }
 
 [[bench]]
 name = "pypistats"
