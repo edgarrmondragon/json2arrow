@@ -14,7 +14,7 @@
 
 repos:
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.17.8
+  rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
   hooks:
     - id: ruff-check
       name: "ruff check (isort)"
@@ -24,7 +24,7 @@ repos:
     - id: ruff-format
 
 - repo: https://github.com/codespell-project/codespell
-  rev: v2.4.3
+  rev: 57b21406f092110c18776e39b0bda50d37c945c8 # frozen: v2.4.3
   hooks:
   - id: codespell
     exclude: >
@@ -35,7 +35,7 @@ repos:
         )$
 
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v6.0.0
+  rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
   hooks:
   - id: check-added-large-files
   - id: check-case-conflict
@@ -49,19 +49,20 @@ repos:
   - id: trailing-whitespace
 
 - repo: https://github.com/hukkin/mdformat
-  rev: 1.0.0
+  rev: 82912cdaea4fb830f751504486a7879c70526547 # frozen: 1.0.0
   hooks:
   - id: mdformat
 
 - repo: https://github.com/tox-dev/pyproject-fmt
-  rev: v2.31.6
+  rev: 33b740b07329c1bfffaa2831e225b894eb61dccd # frozen: v2.31.6
   hooks:
   - id: pyproject-fmt
 
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: v1.33.1
+  rev: a8821fe59d8acea05adef9c37bbe982230518200 # frozen: v1.34.0
   hooks:
   - id: zizmor
+    args: [--persona=pedantic]
 
 - repo: local
   hooks:
