@@ -143,6 +143,8 @@ class Field:
         name: str,
         type: ArrowSchemaExportable,
         nullable: bool = True,
+        *,
+        metadata: dict[str, str] | None = None,
     ) -> Self: ...
     @property
     def name(self) -> str:
@@ -153,7 +155,12 @@ class Field:
 class Schema:
     """The columns to decode. `fields` are `Field`s or any objects with `__arrow_c_schema__`."""
 
-    def __new__(cls, fields: Sequence[ArrowSchemaExportable]) -> Self: ...
+    def __new__(
+        cls,
+        fields: Sequence[ArrowSchemaExportable],
+        *,
+        metadata: dict[str, str] | None = None,
+    ) -> Self: ...
     @staticmethod
     def from_arrow(input: ArrowSchemaExportable) -> Schema:
         """Copy a schema from any object with `__arrow_c_schema__`."""

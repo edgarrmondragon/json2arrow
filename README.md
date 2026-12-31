@@ -60,13 +60,13 @@ covers every later version. Free-threaded builds (3.14t) can't load abi3 wheels.
   `[*]`: `$.data[*]`, `$[*]`), which a Singer SDK `records_jsonpath` usually is. Either
   form only steps through object keys.
 - **Schema:** a `json2arrow.Schema`, or any object with `__arrow_c_schema__`, such as a
-  nanoarrow struct type or a pyarrow schema. `schema([field(name, type, nullable=True), ...])`
-  takes types from `DataType`: `bool`, `int8` to `int64`, `uint8` to `uint64`, `float16` to
-  `float64`, `string`, `date32`, `decimal128(precision, scale)`,
-  `timestamp(unit, timezone=None)`, `list_(item)` and `struct(fields)`. For any other type,
-  pass a nanoarrow or pyarrow one to `field`.
-- **Output:** a `json2arrow.RecordBatchReader`, with `__arrow_c_stream__` and `__arrow_c_schema__`, readable by
-  nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
+  nanoarrow struct type or a pyarrow schema.
+  `schema([field(name, type, nullable=True, metadata=None), ...])` takes types from `DataType`:
+  `bool`, `int8` to `int64`, `uint8` to `uint64`, `float16` to `float64`, `string`, `date32`,
+  `decimal128(precision, scale)`, `timestamp(unit, timezone=None)`, `list_(item)` and
+  `struct(fields)`. For any other type, pass a nanoarrow or pyarrow one to `field`.
+- **Output:** a `json2arrow.RecordBatchReader`, with `__arrow_c_stream__` and `__arrow_c_schema__`,
+  readable by nanoarrow, pyarrow, DuckDB and ADBC ingest. Batches are decoded as the consumer reads
   them, without the GIL. Document errors are raised by the consumer; an invalid path or
   schema raises `ValueError` from the call. It can be consumed once, and doesn't cast: a
   schema requested by the consumer is ignored.

@@ -1,6 +1,7 @@
 //! Minimal schema builders. pyo3-arrow's own classes aren't exported because most of their
 //! methods return `arro3.core` objects, which would need that package at runtime.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use arrow_schema::{
@@ -171,9 +172,18 @@ pub struct FieldBuilder(FieldRef);
 #[pymethods]
 impl FieldBuilder {
     #[new]
-    #[pyo3(signature = (name, r#type, nullable = true))]
-    fn new(name: String, r#type: PyDataType, nullable: bool) -> Self {
-        Self(Arc::new(Field::new(name, r#type.into_inner(), nullable)))
+    #[pyo3(signature = (name, r#type, nullable = true, *, metadata = None))]
+    fn new(
+        name: String,
+        r#type: PyDataType,
+        nullable: bool,
+        metadata: Option<HashMap<String, String>>,
+    ) -> Self {
+        let mut field = Field::new(name, r#type.into_inner(), nullable);
+        if let Some(metadata) = metadata {
+            field.set_metadata(metadata);
+        }
+        Self(Arc::new(field))
     }
 
     #[getter]
@@ -193,9 +203,13 @@ pub struct SchemaBuilder(SchemaRef);
 #[pymethods]
 impl SchemaBuilder {
     #[new]
-    fn new(fields: Vec<PyField>) -> Self {
+    #[pyo3(signature = (fields, *, metadata = None))]
+    fn new(fields: Vec<PyField>, metadata: Option<HashMap<String, String>>) -> Self {
         let fields: Vec<_> = fields.into_iter().map(PyField::into_inner).collect();
-        Self(Arc::new(Schema::new(fields)))
+        Self(Arc::new(Schema::new_with_metadata(
+            fields,
+            metadata.unwrap_or_default(),
+        )))
     }
 
     /// Copy a schema from any object with `__arrow_c_schema__`.

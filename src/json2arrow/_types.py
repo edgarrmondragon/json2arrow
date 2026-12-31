@@ -5,12 +5,22 @@ from ._native import DataType, Field, Schema
 from ._typing import ArrowSchemaExportable
 
 
-def schema(fields: Sequence[ArrowSchemaExportable]) -> Schema:
-    return Schema(fields)
+def schema(
+    fields: Sequence[ArrowSchemaExportable],
+    *,
+    metadata: dict[str, str] | None = None,
+) -> Schema:
+    return Schema(fields, metadata=metadata)
 
 
-def field(name: str, type: ArrowSchemaExportable, nullable: bool = True) -> Field:
-    return Field(name, type, nullable)
+def field(
+    name: str,
+    type: ArrowSchemaExportable,
+    nullable: bool = True,
+    *,
+    metadata: dict[str, str] | None = None,
+) -> Field:
+    return Field(name, type, nullable, metadata=metadata)
 
 
 def bool_() -> DataType:

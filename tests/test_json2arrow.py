@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import mmap
 import pathlib
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import nanoarrow as na
@@ -641,3 +642,78 @@ def test_decimal_builder() -> None:
     for precision, scale in [(0, 0), (39, 0), (2, 3)]:
         with pytest.raises(ValueError, match="precision"):
             j2a.decimal128(precision, scale)
+
+
+def test_metadata() -> None:
+    pa = pytest.importorskip("pyarrow")
+
+    with pytest.raises(
+        TypeError,
+        match="takes 1 positional arguments but 2 were given",
+    ):
+        _ = j2a.Schema([], {"source": "dummyjson"})  # mypy: ignore[call-arg] # ty: ignore[too-many-positional-arguments]
+
+    with pytest.raises(
+        TypeError,
+        match="takes from 2 to 3 positional arguments but 4 were given",
+    ):
+        _ = j2a.Field(
+            "kw_only",
+            j2a.uint8(),
+            False,
+            {"source": "dummyjson"},  # mypy: ignore[call-arg] # ty: ignore[too-many-positional-arguments]
+        )
+
+    with pytest.raises(
+        TypeError,
+        match="'mappingproxy' object is not an instance of 'dict'",
+    ):
+        _ = j2a.Schema(
+            [],
+            metadata=MappingProxyType({"a": "b"}),  # mypy: ignore[arg-type] # ty: ignore[invalid-argument-type]
+        )
+
+    doc = b"""{
+    "data": [
+        {"id": 1, "raw": null},
+        {"id": 2, "raw": "null"},
+        {"id": 3, "raw": "[1, 2, 3]"},
+        {"id": 4, "raw": "\\"a string\\""},
+        {"id": 5, "raw": "{\\"foo\\": \\"bar\\"}"}
+    ]
+    }"""
+
+    schema = j2a.schema(
+        [
+            j2a.field(
+                "id",
+                j2a.uint32(),
+                metadata={"comment": "product id"},
+            ),
+            j2a.field(
+                "raw",
+                j2a.string(),
+                nullable=True,
+                metadata={"ARROW:extension:name": "arrow.json"},
+            ),
+        ],
+        metadata={"source": "dummyjson"},
+    )
+    stream = j2a.decode(
+        doc,
+        "$.data",
+        schema,
+        constants=[("dummy", "value")],
+    )
+    table = pa.table(stream)
+
+    assert table.schema.metadata is not None
+    assert table.schema.metadata[b"source"] == b"dummyjson"
+
+    meta_0 = table.schema.field(0).metadata
+    assert meta_0 is not None
+    assert meta_0[b"comment"] == b"product id"
+
+    ext_type = table.schema.field(1).type
+    assert isinstance(ext_type, pa.JsonType)
+    assert ext_type.extension_name == "arrow.json"
