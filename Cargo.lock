@@ -58,7 +58,7 @@ dependencies = [
 [[package]]
 name = "arrow-array"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "ahash",
  "arrow-buffer",
@@ -77,12 +77,12 @@ dependencies = [
 [[package]]
 name = "arrow-bit-utils"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 
 [[package]]
 name = "arrow-buffer"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-bit-utils",
  "bytes",
@@ -94,7 +94,7 @@ dependencies = [
 [[package]]
 name = "arrow-cast"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -115,7 +115,7 @@ dependencies = [
 [[package]]
 name = "arrow-cmp"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -125,7 +125,7 @@ dependencies = [
 [[package]]
 name = "arrow-data"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-buffer",
  "arrow-schema",
@@ -137,7 +137,7 @@ dependencies = [
 [[package]]
 name = "arrow-json"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -161,7 +161,7 @@ dependencies = [
 [[package]]
 name = "arrow-ord"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -174,7 +174,7 @@ dependencies = [
 [[package]]
 name = "arrow-schema"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "bitflags",
 ]
@@ -182,7 +182,7 @@ dependencies = [
 [[package]]
 name = "arrow-select"
 version = "60.3.0"
-source = "git+https://github.com/apache/arrow-rs.git?rev=aa1980e4f29f03b730d1448a38985508e10cfe28#aa1980e4f29f03b730d1448a38985508e10cfe28"
+source = "git+https://github.com/apache/arrow-rs.git?rev=24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6#24082cb2b864e05c3ceaaffd6cb18ea4b8cdd3a6"
 dependencies = [
  "ahash",
  "arrow-array",
@@ -216,9 +216,9 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bitflags"
-version = "2.13.2"
+version = "2.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+checksum = "c2d47281998f4d2ec3a63acf067df95af90e24463102b0e318f2bc3a979722cf"
 
 [[package]]
 name = "bumpalo"
@@ -575,9 +575,9 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "js-sys"
-version = "0.3.108"
+version = "0.3.109"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33915f1f0a132c7128a9498205a2a52446ad796544e3e3b95dda059c48b7a849"
+checksum = "a1480b4ad6df5021934febb2496e2df2c0eaf8e9ae156d6abdf92aea7f95a111"
 dependencies = [
  "cfg-if",
  "futures-util",
@@ -919,7 +919,7 @@ dependencies = [
  "proc-macro2",
  "pyo3-macros-backend",
  "quote",
- "syn 3.0.11",
+ "syn 3.0.14",
 ]
 
 [[package]]
@@ -931,7 +931,7 @@ dependencies = [
  "heck",
  "proc-macro2",
  "quote",
- "syn 3.0.11",
+ "syn 3.0.14",
 ]
 
 [[package]]
@@ -1048,14 +1048,14 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.11",
+ "syn 3.0.14",
 ]
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -1111,9 +1111,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.11"
+version = "3.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a94fe7f87ab77057b1672484e386eb8645b0b9b59db4ee8caca9ee41997aef2"
+checksum = "eb102dd243519ded5f695c9d8e4dcf10756668fc35e65f6ed224d41b6f616c01"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1138,22 +1138,23 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.24"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
+checksum = "4dc5c747d4823c24c0773989248e657999da4f3e6eba09d54d797c5f3f74dced"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.24"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
+checksum = "285a655135c72c8fd80c76908cedb9aeff76faef0b3dc113efee16578a50aa0d"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.11",
+ "syn 3.0.14",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -1230,9 +1231,9 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.131"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18e5f814917065b8ddd19846d13f505774b4a5467eecb0bbe8d4b09212855868"
+checksum = "45cc1476b9a4c61ec1b19912bdf1ccd03c8a8e4484e12ee90bc00f2cff4c3cbb"
 dependencies = [
  "cfg-if",
  "rustversion",
@@ -1242,9 +1243,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.131"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d872aa2e0562d356030319721e531a8ed7d9a5993665fdbec34164f39b91b1a8"
+checksum = "442b7d8178db108ec5dda5f8e685c98e3b424dd1117af8e63273b572d6e8234c"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -1252,22 +1253,22 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.131"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ee02243e690d838d8614750216a99a50c90d06273916bfe0fc863c708b95fe1"
+checksum = "5ba427587579bf98179c14059d8e1d2e5812770a37f20a65aeda29b9df624922"
 dependencies = [
  "bumpalo",
  "proc-macro2",
  "quote",
- "syn 3.0.11",
+ "syn 3.0.14",
  "wasm-bindgen-shared",
 ]
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.131"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
+checksum = "c9813275f14911f6a1794500ec1287dae4bfc2943f50e85aa6b1e9db1af7ed60"
 dependencies = [
  "unicode-ident",
 ]
